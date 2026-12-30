@@ -57,17 +57,21 @@ layout(location=0) in vec3 p; uniform mat4 uVP; uniform vec3 uOff; void main(){ 
 const FS_LINE = `#version 300 es
 precision mediump float; uniform vec4 uC; out vec4 o; void main(){ o = uC; }`;
 
+const VS_AREA = `#version 300 es
+layout(location=0) in vec3 p; uniform mat4 uVP; uniform vec3 uOff, uSize; void main(){ gl_Position = uVP*vec4(p*uSize+uOff,1.0); }`;
+
 class Renderer {
   constructor(canvas) {
     const name = (g) => { const x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); };
     const probe = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); this.device = probe ? name(probe) : ''; this.soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(this.device); if (probe) { const l = probe.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); }
     const gl = (this.gl = canvas.getContext('webgl2', { antialias: !this.soft, alpha: false, powerPreference: 'high-performance' })); // smoothing edges is far too slow without a graphics card
     if (!gl) throw new Error('WebGL 2 is not available. Turn on hardware acceleration in your browser settings, or try another browser.');
-    this.canvas = canvas; this.chunks = new Map(); this.main = this.program(VS, FS); this.pickP = this.program(VS, FS_PICK); this.line = this.program(VS_LINE, FS_LINE);
+    this.canvas = canvas; this.chunks = new Map(); this.main = this.program(VS, FS); this.pickP = this.program(VS, FS_PICK); this.line = this.program(VS_LINE, FS_LINE); this.area = this.program(VS_AREA, FS_LINE);
     this.ebo = gl.createBuffer(); this.quads = 0; this.growIndex(1 << 16);
     this.boxVao = gl.createVertexArray(); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     const L = []; for (let a = 0; a < 3; a++) for (const u of [0, 1]) for (const v of [0, 1]) for (const t of [0, 1]) { const p = [0, 0, 0]; p[a] = t; p[(a + 1) % 3] = u; p[(a + 2) % 3] = v; L.push(...p); }
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    this.plateVao = gl.createVertexArray(); gl.bindVertexArray(this.plateVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); const c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
     gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -104,11 +108,12 @@ class Renderer {
   }
   drop(k) { const c = this.chunks.get(k); if (!c) return; for (const b of [c.s, c.t]) if (b) { this.gl.deleteVertexArray(b.vao); this.gl.deleteBuffer(b.vbo); } this.chunks.delete(k); }
   clear() { for (const k of [...this.chunks.keys()]) this.drop(k); }
-  /** Camera-relative view-projection, so coordinates stay precise out to the world border. */
-  setCamera(cam, aspect, far) {
-    this.cam = cam; this.far = far; const f = 1 / Math.tan((cam.fov * Math.PI) / 360), n = 0.1, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+  /** Camera-relative view-projection, so coordinates stay precise out to the world border.
+   *  shift moves the middle of the picture sideways, as a part of its width, to keep it clear of the inspector. */
+  setCamera(cam, aspect, far, shift = 0) {
+    this.cam = cam; this.shift = shift; this.far = far; const f = 1 / Math.tan((cam.fov * Math.PI) / 360), n = 0.1, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
     const F = [-sy * cp, -sp, cy * cp], R = [-cy, 0, -sy], U = [-sy * sp, cp, cy * sp], a = f / aspect, c = (far + n) / (n - far), d = (2 * far * n) / (n - far); // forward, right, up
-    this.vp.set([R[0] * a, U[0] * f, -F[0] * c, F[0], R[1] * a, U[1] * f, -F[1] * c, F[1], R[2] * a, U[2] * f, -F[2] * c, F[2], 0, 0, d, 0]); this.F = F; this.R = R; this.U = U; this.tan = [aspect / f, 1 / f];
+    this.vp.set([R[0] * a + F[0] * shift, U[0] * f, -F[0] * c, F[0], R[1] * a + F[1] * shift, U[1] * f, -F[1] * c, F[1], R[2] * a + F[2] * shift, U[2] * f, -F[2] * c, F[2], 0, 0, d, 0]); this.F = F; this.R = R; this.U = U; this.tan = [aspect / f, 1 / f];
     const m = this.vp, P = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, -1]]) P.push([m[3] + s * m[i], m[7] + s * m[4 + i], m[11] + s * m[8 + i], m[15] + s * m[12 + i]]); this.planes = P;
   }
   visible(reach = Infinity) {
@@ -130,15 +135,26 @@ class Renderer {
       let at = 0, from = 0, n = 0; for (let i = 0; i < 7; i++) { if (on[i]) { if (!n) from = at; n += G[i]; } else if (n) { gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, from * 24); n = 0; } at += G[i]; } if (n) gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, from * 24);
     }
   }
-  render(env, sel) {
+  /** Flat placeholders where chunks are still loading, and the outline of one chunk. */
+  drawAreas(env, plates, outline) {
+    const gl = this.gl, A = this.area, c = this.cam; gl.useProgram(A.p); gl.uniformMatrix4fv(A.u.uVP, false, this.vp);
+    if (plates && plates.list.length) {
+      gl.depthMask(false); gl.bindVertexArray(this.plateVao); gl.uniform3f(A.u.uSize, 15, 1, 15);
+      for (const [cx, cz] of plates.list) { const x = cx * 16 + 0.5 - c.x, z = cz * 16 + 0.5 - c.z, a = Math.max(0, 1 - Math.hypot(x + 8, z + 8) / env.fog); if (!a) continue; gl.uniform3f(A.u.uOff, x, plates.y - c.y, z); gl.uniform4f(A.u.uC, 0.72, 0.78, 0.86, a * (0.1 + 0.06 * Math.sin(plates.t * 3.2 - (cx + cz) * 0.55))); gl.drawArrays(gl.TRIANGLE_FAN, 0, 4); gl.uniform4f(A.u.uC, 1, 1, 1, a * 0.16); gl.drawArrays(gl.LINE_LOOP, 0, 4); }
+      gl.depthMask(true);
+    }
+    if (outline) { gl.bindVertexArray(this.boxVao); gl.uniform3f(A.u.uOff, outline[0] * 16 - c.x, outline[2] - c.y, outline[1] * 16 - c.z); gl.uniform3f(A.u.uSize, 16, outline[3] - outline[2], 16); gl.uniform4f(A.u.uC, 0.063, 0.725, 0.506, 0.9); gl.drawArrays(gl.LINES, 0, 24); }
+  }
+  render(env, sel, plates, outline) {
     const gl = this.gl, w = this.canvas.width, h = this.canvas.height; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(...env.sky, 1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const list = this.visible(env.fog), P = this.main, u = P.u; this.bind(P); gl.uniform1f(u.uDay, env.day); gl.uniform1f(u.uBright, env.bright); gl.uniform3f(u.uSkyTint, ...env.tint); gl.uniform3f(u.uFog, ...env.sky); gl.uniform2f(u.uFogR, env.fog * 0.72, env.fog);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.uniform1f(u.uTrans, 0); this.drawSolid(P, list); this.picCount = this.pics.draw(list, env); this.signCount = this.signs.draw(list, env); this.bind(P);
     gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uTrans, 1); list.reverse(); this.drawList(P, list, true);
+    this.drawAreas(env, plates, outline);
     if (sel) { const L = this.line; gl.useProgram(L.p); gl.uniformMatrix4fv(L.u.uVP, false, this.vp); gl.uniform3f(L.u.uOff, sel[0] - this.cam.x, sel[1] - this.cam.y, sel[2] - this.cam.z); gl.uniform4f(L.u.uC, 1, 1, 1, 0.95); gl.bindVertexArray(this.boxVao); gl.drawArrays(gl.LINES, 0, 24); }
     gl.bindVertexArray(null); return list.length;
   }
-  ray(px, py) { const nx = (px / this.canvas.width) * 2 - 1, ny = 1 - (py / this.canvas.height) * 2, d = [0, 1, 2].map((i) => this.F[i] + this.R[i] * nx * this.tan[0] + this.U[i] * ny * this.tan[1]), l = Math.hypot(...d); return d.map((v) => v / l); }
+  ray(px, py) { const nx = (px / this.canvas.width) * 2 - 1 - this.shift, ny = 1 - (py / this.canvas.height) * 2, d = [0, 1, 2].map((i) => this.F[i] + this.R[i] * nx * this.tan[0] + this.U[i] * ny * this.tan[1]), l = Math.hypot(...d); return d.map((v) => v / l); }
   /** Block under a pixel: re-draws only the chunks on that ray into a 1x1 target and reads back distance. */
   pick(px, py) {
     px = Math.floor(px) + 0.5; py = Math.floor(py) + 0.5; // the ray must go through the centre of the pixel that is read back

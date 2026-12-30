@@ -2,16 +2,17 @@
 //! (find worlds, read them from disk, ask Mojang for names). Nothing listens on the network and world files are never written.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod players;
+mod search;
 mod worlds;
 
 use percent_encoding::percent_decode_str;
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     io::{Read, Seek, SeekFrom},
     path::PathBuf,
-    sync::{mpsc, Arc, Mutex},
+    sync::{atomic::Ordering::Relaxed, mpsc, Arc, Mutex},
     thread,
 };
 use tao::{
@@ -19,7 +20,7 @@ use tao::{
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
     platform::windows::{IconExtWindows, WindowExtWindows},
-    window::{Icon, WindowBuilder},
+    window::{Icon, Theme, WindowBuilder},
 };
 use worlds::{Listed, World};
 use wry::{
@@ -50,6 +51,11 @@ impl HasDisplayHandle for Parent {
 struct State {
     /// Folders the user added, kept in settings.json.
     folders: Vec<PathBuf>,
+    /// Worlds the last search of all drives found, and the ones the user hid.
+    found: Vec<PathBuf>,
+    hidden: HashSet<String>,
+    /// Worlds inside each added folder, looked up once per run.
+    inside: HashMap<PathBuf, Vec<PathBuf>>,
     worlds: HashMap<String, World>,
     /// Files the page may read, by listing number and path. Nothing outside these can be requested.
     open: HashMap<String, HashMap<String, PathBuf>>,
@@ -60,6 +66,7 @@ struct App {
     data: PathBuf,
     window: isize,
     state: Mutex<State>,
+    search: search::Progress,
 }
 
 fn reply(status: u16, kind: &str, body: Vec<u8>) -> Reply {
@@ -75,21 +82,48 @@ fn fail(status: u16, why: &str) -> Reply {
 impl App {
     fn load(data: PathBuf, window: isize) -> Self {
         let saved: Value = fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        let folders = saved["folders"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(PathBuf::from)).collect();
-        App { data, window, state: Mutex::new(State { folders, ..Default::default() }) }
+        let texts = |k: &str| saved[k].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect::<Vec<_>>();
+        let paths = |k: &str| texts(k).into_iter().map(PathBuf::from).collect();
+        let state = State { folders: paths("folders"), found: paths("found"), hidden: texts("hidden").into_iter().collect(), ..Default::default() };
+        App { data, window, state: Mutex::new(state), search: Default::default() }
     }
 
     fn save(&self, s: &State) {
-        let v = json!({ "folders": s.folders.iter().map(|f| f.to_string_lossy()).collect::<Vec<_>>() });
+        let texts = |l: &[PathBuf]| l.iter().map(|f| f.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let v = json!({ "folders": texts(&s.folders), "found": texts(&s.found), "hidden": s.hidden });
         let _ = fs::write(self.data.join("settings.json"), v.to_string());
     }
 
+    /// Searches every drive. What was found last time stays listed until the new search is complete.
+    fn search(&self) {
+        self.search.on.store(true, Relaxed);
+        search::run(&search::drives(), &[std::env::temp_dir(), self.data.clone()], &self.search);
+        let mut s = self.state.lock().unwrap();
+        s.found = self.search.found.lock().unwrap().clone();
+        s.found.sort();
+        self.save(&s);
+        self.search.on.store(false, Relaxed);
+    }
+
     fn list(&self) -> Reply {
-        let folders = self.state.lock().unwrap().folders.clone();
-        let found = worlds::find(&folders);
-        let out: Vec<Value> = found.iter().map(|w| json!({ "id": w.id, "name": worlds::display_name(w), "source": w.source, "modified": w.modified, "path": w.dir.to_string_lossy(), "icon": w.dir.join("icon.png").is_file(), "added": w.added.as_ref().map(|a| a.to_string_lossy()) })).collect();
+        let on = self.search.on.load(Relaxed); // read first, so the last answer that says "on" is never the final list
+        let (folders, mut known, hidden) = {
+            let s = self.state.lock().unwrap();
+            (s.folders.clone(), s.found.clone(), s.hidden.clone())
+        };
+        for f in folders {
+            let seen = self.state.lock().unwrap().inside.get(&f).cloned();
+            known.extend(seen.unwrap_or_else(|| {
+                let v = worlds::inside(&f);
+                self.state.lock().unwrap().inside.insert(f, v.clone());
+                v
+            }));
+        }
+        known.extend(self.search.found.lock().unwrap().iter().cloned());
+        let found = worlds::find(&known);
+        let out: Vec<Value> = found.iter().map(|w| json!({ "id": w.id, "name": worlds::display_name(w), "source": w.source, "modified": w.modified, "path": w.dir.to_string_lossy(), "icon": w.dir.join("icon.png").is_file(), "hidden": hidden.contains(&w.id) })).collect();
         self.state.lock().unwrap().worlds = found.into_iter().map(|w| (w.id.clone(), w)).collect();
-        ok(json!({ "worlds": out }))
+        ok(json!({ "worlds": out, "searching": on, "checked": self.search.folders.load(Relaxed) }))
     }
 
     fn listing(&self, files: Vec<Listed>) -> Value {
@@ -111,6 +145,7 @@ impl App {
             return ok(self.listing(worlds::everything(&dir))); // perhaps a save from before level.dat existed
         }
         let mut s = self.state.lock().unwrap();
+        s.inside.insert(dir.clone(), found.clone());
         if !s.folders.contains(&dir) {
             s.folders.push(dir);
             self.save(&s);
@@ -118,10 +153,14 @@ impl App {
         ok(json!({ "found": found.iter().map(|d| d.to_string_lossy()).collect::<Vec<_>>() }))
     }
 
-    fn forget(&self, id: &str) -> Reply {
+    /// Hides a world from the list, or shows it again. The world itself is not touched.
+    fn hide(&self, id: &str, hide: bool) -> Reply {
         let mut s = self.state.lock().unwrap();
-        let Some(folder) = s.worlds.get(id).and_then(|w| w.added.clone()) else { return fail(404, "Not an added folder") };
-        s.folders.retain(|f| *f != folder);
+        if hide {
+            s.hidden.insert(id.into());
+        } else {
+            s.hidden.remove(id);
+        }
         self.save(&s);
         ok(json!({}))
     }
@@ -171,7 +210,8 @@ impl App {
         match op {
             "worlds" => self.list(),
             "pick" => self.pick(),
-            "forget" => self.forget(rest),
+            "hide" => self.hide(rest, true),
+            "show" => self.hide(rest, false),
             "file" => self.file(rest, query),
             "level" => self.part(rest, "level.dat", "application/octet-stream"),
             "icon" => self.part(rest, "icon.png", "image/png"),
@@ -189,8 +229,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let data = std::env::var_os("MCWV_DATA").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("MC World Viewer"))).ok_or("LOCALAPPDATA is not set")?;
     fs::create_dir_all(&data)?;
     let events = EventLoop::new();
-    let window = WindowBuilder::new().with_title("MC World Viewer").with_inner_size(LogicalSize::new(1400.0, 880.0)).with_min_inner_size(LogicalSize::new(420.0, 480.0)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events)?;
+    let window = WindowBuilder::new().with_title("MC World Viewer").with_theme(Some(Theme::Dark)).with_inner_size(LogicalSize::new(1400.0, 880.0)).with_min_inner_size(LogicalSize::new(420.0, 480.0)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events)?;
     let app = Arc::new(App::load(data.clone(), window.hwnd() as isize));
+
+    let searching = app.clone();
+    thread::spawn(move || searching.search());
 
     // File reads share a few threads. Anything that waits for a person or the internet gets its own.
     let (send, jobs) = mpsc::channel::<(Request<Vec<u8>>, RequestAsyncResponder)>();
@@ -214,7 +257,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 let _ = send.send((req, out));
             }
         })
-        .with_background_color((16, 21, 26, 255))
+        .with_background_color((13, 15, 18, 255))
         .with_navigation_handler(move |url| ours(&url))
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_url("mcwv://localhost/")

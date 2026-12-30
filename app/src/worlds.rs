@@ -15,8 +15,6 @@ pub struct World {
     pub source: String,
     /// Milliseconds since 1970, from level.dat.
     pub modified: u64,
-    /// The folder the user added this world through, if it was not found automatically.
-    pub added: Option<PathBuf>,
 }
 
 pub struct Listed {
@@ -35,12 +33,13 @@ fn dirs(p: &Path) -> Vec<PathBuf> {
     v
 }
 
-fn world(dir: PathBuf, source: &str, added: Option<&Path>) -> Option<World> {
+fn world(dir: &Path, source: &str) -> Option<World> {
+    let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\")); // one spelling per folder
     let meta = fs::metadata(dir.join("level.dat")).ok().filter(|m| m.is_file())?;
     let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
     let mut h = DefaultHasher::new();
     dir.to_string_lossy().to_lowercase().hash(&mut h);
-    Some(World { id: format!("{:016x}", h.finish()), dir, source: source.into(), modified, added: added.map(Into::into) })
+    Some(World { id: format!("{:016x}", h.finish()), dir, source: source.into(), modified })
 }
 
 /// Game folders of the usual launchers, with a name to show for each.
@@ -70,6 +69,18 @@ fn game_dirs() -> Vec<(String, PathBuf)> {
     out
 }
 
+/// Servers keep the Nether and End in sibling folders, which open together with the main world.
+fn is_side_dimension(d: &Path) -> bool {
+    let n = name_of(d);
+    ["_nether", "_the_end"].iter().any(|s| n.strip_suffix(s).is_some_and(|main| d.with_file_name(main).join("level.dat").is_file()))
+}
+
+/// The game, modpack or server a world belongs to: the nearest folder above it with a telling name.
+fn origin(d: &Path) -> String {
+    const PLAIN: [&str; 12] = ["saves", "minecraft", ".minecraft", "config", "yosbr", "world", "worlds", "world_nether", "world_the_end", "backup", "backups", "instance"];
+    d.ancestors().skip(1).map(name_of).find(|n| !n.is_empty() && !PLAIN.contains(&n.to_lowercase().as_str())).unwrap_or_default()
+}
+
 /// Worlds inside a folder the user picked: the folder itself, a saves folder, a server, or anything above those.
 pub fn inside(root: &Path) -> Vec<PathBuf> {
     const SKIP: [&str; 12] = ["assets", "libraries", "versions", "mods", "logs", "cache", "journeymap", "node_modules", "region", "playerdata", "$RECYCLE.BIN", "System Volume Information"];
@@ -82,25 +93,15 @@ pub fn inside(root: &Path) -> Vec<PathBuf> {
             queue.extend(dirs(&d).into_iter().filter(|c| !SKIP.contains(&name_of(c).as_str())).map(|c| (c, depth + 1)));
         }
     }
-    // Servers keep the Nether and End in sibling folders, which open together with the main world.
-    let all: HashSet<PathBuf> = found.iter().cloned().collect();
-    found.retain(|d| {
-        let n = name_of(d);
-        !["_nether", "_the_end"].iter().any(|s| n.strip_suffix(s).is_some_and(|main| all.contains(&d.with_file_name(main))))
-    });
+    found.retain(|d| !is_side_dimension(d));
     found.sort();
     found
 }
 
-/// Every world from the known launchers and from the folders the user added, newest first.
-pub fn find(added: &[PathBuf]) -> Vec<World> {
-    let mut out: Vec<World> = game_dirs().iter().flat_map(|(label, g)| dirs(&g.join("saves")).into_iter().filter_map(move |d| world(d, label, None))).collect();
-    for root in added {
-        out.extend(inside(root).into_iter().filter_map(|d| {
-            let from = d.parent().map(name_of).filter(|n| n != "saves").or_else(|| d.parent()?.parent().map(name_of)).unwrap_or_default();
-            world(d, &from, Some(root))
-        }));
-    }
+/// Every world from the known launchers and the given folders, newest first.
+pub fn find(known: &[PathBuf]) -> Vec<World> {
+    let mut out: Vec<World> = game_dirs().iter().flat_map(|(label, g)| dirs(&g.join("saves")).into_iter().filter_map(move |d| world(&d, label))).collect();
+    out.extend(known.iter().filter(|d| !is_side_dimension(d)).filter_map(|d| world(d, &origin(d))));
     let mut ids = HashSet::new();
     out.retain(|w| ids.insert(w.id.clone()));
     out.sort_by(|a, b| b.modified.cmp(&a.modified));
@@ -182,9 +183,11 @@ mod tests {
     #[test]
     fn server_worlds_open_together_with_their_plugins() {
         let r = tree("server", &["world/level.dat", "world/region/r.0.0.mca", "world/poi/r.0.0.mca", "world_nether/level.dat", "world_nether/DIM-1/region/r.0.0.mca", "world_the_end/level.dat", "plugins/Images/images.db", "plugins/Images/cat.png", "plugins/GWarp/Homes.data", "plugins/Essentials/userdata/a.yml", "plugins/Secret/keys.yml", "usercache.json", "server.properties"]);
-        let found = find(&[r.clone()]);
-        let mine: Vec<&World> = found.iter().filter(|w| w.added.is_some()).collect();
+        let all: Vec<PathBuf> = ["world", "world_nether", "world_the_end"].iter().map(|d| r.join(d)).collect();
+        let found = find(&[inside(&r), all].concat()); // added by hand and found by the search: still one entry
+        let mine: Vec<&World> = found.iter().filter(|w| w.dir.starts_with(&r)).collect();
         assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0].source, name_of(&r));
         assert_eq!(rels(mine[0]), ["plugins/Essentials/userdata/a.yml", "plugins/GWarp/Homes.data", "plugins/Images/images.db", "usercache.json", "world/level.dat", "world/region/r.0.0.mca", "world_nether/DIM-1/region/r.0.0.mca", "world_nether/level.dat", "world_the_end/level.dat"]);
         fs::remove_dir_all(r).unwrap();
     }
@@ -194,7 +197,8 @@ mod tests {
         let r = tree("client", &["saves/One/level.dat", "saves/Two/level.dat", "journeymap/data/sp/One/waypoints/WaypointData.dat", "journeymap/data/sp/One/DIM0/cache/r.0.0.mca", "xaero/minimap/One/dim%0/mw.txt", "options.txt"]);
         assert_eq!(inside(&r).len(), 2);
         assert_eq!(inside(&r.join("saves/One")), [r.join("saves/One")]);
-        let w = world(r.join("saves/One"), "x", None).unwrap();
+        let w = world(&r.join("saves/One"), "x").unwrap();
+        assert_eq!(origin(Path::new("D:/Packs/My Pack/minecraft/config/yosbr/saves/One")), "My Pack");
         assert_eq!(rels(&w), ["journeymap/data/sp/One/waypoints/WaypointData.dat", "saves/One/level.dat", "xaero/minimap/One/dim%0/mw.txt"]);
         fs::remove_dir_all(r).unwrap();
     }

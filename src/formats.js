@@ -226,6 +226,7 @@ function decodeChunk(root, cx, cz, dim) {
       const y = s.Y; if (y === undefined) continue;
       let b = null, bio = null;
       if (s.block_states && s.block_states.palette) b = decodeStates(decodePalette(s.block_states.palette), s.block_states.data);
+      else if (s.Palette instanceof Int32Array && s.Blocks) { c.legacy = true; b = decodeExtended(s, dim); }
       else if (s.Palette) b = decodeStates(decodePalette(s.Palette), s.BlockStates);
       else if (s.Blocks) { c.legacy = true; b = decodeNumeric(s.Blocks, s.Data, s.Add, (i) => i, 4096, dim); }
       if (s.biomes) bio = decodeBiomes(s.biomes);
@@ -243,7 +244,7 @@ function decodeChunk(root, cx, cz, dim) {
     }
   }
   const B = L.Biomes;
-  if (B && B.length === 256) { c.colBiome = new Uint16Array(256); for (let i = 0; i < 256; i++) c.colBiome[i] = biomeId(LEGACY_BIOMES[B[i] & 255] || (B[i] & 255) + ''); }
+  if (B && B.length === 256) { c.colBiome = new Uint16Array(256); for (let i = 0; i < 256; i++) { const v = B instanceof Int32Array ? B[i] : B[i] & 255; c.colBiome[i] = biomeId(LEGACY_BIOMES[v] || v + ''); } }
   else if (B && B.length >= 1024) for (let s = 0; s < B.length >> 6; s++) { const q = c.sec(s + (B.length === 1536 ? -4 : 0)); if (q) { q.bio = new Uint16Array(64); for (let i = 0; i < 64; i++) q.bio[i] = biomeId(LEGACY_BIOMES[B[s * 64 + i]] || '' + B[s * 64 + i]); } }
   finishLight(c, hasSky);
   if (c.legacy) patchLegacyEntities(c);
@@ -259,6 +260,11 @@ function numericState(id, meta, dim) {
     numericCache.set(k, v);
   }
   return v;
+}
+/** 1.12 modpacks with JEID (or REID): Blocks and Data together point into a palette of "id and variant" numbers, so ids can go past 4095. */
+function decodeExtended(s, dim) {
+  const o = new Uint16Array(4096), P = Array.from(s.Palette, (v) => numericState(v >>> 4, v & 15, dim)); let any = 0;
+  for (let i = 0; i < 4096; i++) any |= o[i] = P[((s.Blocks[i] & 255) << 4) | nib(s.Data, i)] || 0; return any ? o : null;
 }
 function decodeNumeric(B, D, A, idx, n, dim) {
   const o = new Uint16Array(n); let any = 0;

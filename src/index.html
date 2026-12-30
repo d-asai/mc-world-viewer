@@ -4,35 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MC World Viewer</title>
-<style>/*CSS*/</style>
+<style>/*FONTS*/
+/*CSS*/</style>
 </head>
 <body>
 <canvas id="gl" aria-label="3D view of the world"></canvas>
 <canvas id="map" hidden aria-label="Top-down map of the world"></canvas>
+<div id="marks" aria-hidden="true"></div>
 
-<header id="bar" hidden>
-  <div class="world"><img id="wicon" alt="" hidden><div><h1 id="wname"></h1><p id="wsub"></p></div></div>
+<header id="bar" class="glass" hidden>
+  <button id="worldBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="worldMenu" data-tip="Switch world">
+    <img id="wicon" alt="" hidden><span class="name"><b id="wname"></b><small id="wsub"></small></span><i data-ic="chevron"></i>
+  </button>
+  <hr>
   <div class="seg" id="dims" role="group" aria-label="Dimension"></div>
-  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true">3D</button><button id="vmap" aria-pressed="false">Map</button></div>
-  <span class="grow"></span>
-  <button id="shot" class="btn quiet">Save image</button>
-  <button id="other" class="btn quiet">Open another world</button>
-  <button id="ptoggle" class="btn quiet" aria-expanded="true" aria-controls="panel">Hide panel</button>
+  <hr>
+  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-key="M"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-key="M"><i data-ic="map"></i><span>Map</span></button></div>
+  <hr>
+  <button id="shot" class="tool" aria-label="Save image" data-tip="Save image"><i data-ic="camera"></i></button>
+  <button id="helpBtn" class="tool" aria-label="Controls" aria-expanded="false" aria-controls="help" data-tip="Controls"><i data-ic="keyboard"></i></button>
+  <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-key="I"><i data-ic="drawer"></i></button>
 </header>
 
-<aside id="panel" hidden aria-label="World tools">
+<div id="worldMenu" class="glass" role="dialog" aria-label="Switch world" hidden>
+  <div class="btns"><button id="mZip" class="btn"><i data-ic="archive"></i>Open .zip</button><button id="mDir" class="btn"><i data-ic="folder"></i>Open folder</button><button id="mDemo" class="btn quiet">Sample island</button></div>
+</div>
+
+<aside id="panel" class="glass" hidden aria-label="Inspector">
   <nav id="tabs" aria-label="Sections">
-    <button data-tab="places">Places</button><button data-tab="people">Players</button><button data-tab="pics">Images</button><button data-tab="find">Blocks</button><button data-tab="view">View</button><button data-tab="world">World</button>
+    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Blocks</button><button data-tab="view"><i data-ic="sliders"></i>View</button><button data-tab="world"><i data-ic="globe"></i>World</button>
   </nav>
-  <div class="tab" id="t-places">
+  <div class="tab" id="t-inspect">
+    <section>
+      <h2>Chunk <span id="chFrom" class="tag"></span></h2>
+      <dl class="data"><dt>Chunk X, Z</dt><dd id="chAt"></dd><dt>Block in chunk</dt><dd id="chIn"></dd><dt>Region file</dt><dd id="chReg"></dd><dt>Biome</dt><dd id="chBiome" class="words"></dd><dt>Block</dt><dd id="chBlock" class="words"></dd><dt>Camera</dt><dd id="chCam"></dd></dl>
+    </section>
+    <section>
+      <h2>Selection <button class="tool small" id="selClose" aria-label="Clear selection" data-tip="Clear selection" data-key="Esc" hidden><i data-ic="close"></i></button></h2>
+      <div id="inspect" role="status"></div>
+    </section>
+    <section id="layers">
+      <h2>Layers</h2>
+      <label class="layer"><i data-ic="pin"></i><span>Waypoints</span><input type="checkbox" role="switch" id="wpOn" checked></label>
+      <label class="layer"><i data-ic="users"></i><span>Players and spawn</span><input type="checkbox" role="switch" id="plOn" checked></label>
+      <label class="layer"><i data-ic="image"></i><span>Images, maps and paintings</span><input type="checkbox" role="switch" id="picOn" checked></label>
+      <label class="layer"><i data-ic="grid"></i><span>Chunk borders</span><input type="checkbox" role="switch" id="gridOn"></label>
+      <label class="layer"><i data-ic="cave"></i><span>Dark caves</span><input type="checkbox" role="switch" id="caves"></label>
+      <label class="layer"><i data-ic="sun"></i><span>Sky</span><input type="checkbox" role="switch" id="skyOn"></label>
+    </section>
+  </div>
+  <div class="tab" id="t-places" hidden>
     <section>
       <h2>Go to coordinates</h2>
-      <form id="goto"><input id="gotoIn" autocomplete="off" spellcheck="false" placeholder="x z  or  x y z" aria-label="Coordinates"><button class="btn">Go</button></form>
+      <form id="goto"><input id="gotoIn" class="mono" autocomplete="off" spellcheck="false" placeholder="x z  or  x y z" aria-label="Coordinates"><button class="btn">Go</button></form>
       <div id="places" class="list"></div>
     </section>
     <section>
       <h2>Waypoints</h2>
-      <label class="check" id="wpRow"><input type="checkbox" id="wpOn" checked><span>Show in 3D and on the map</span></label>
       <input type="search" id="wpq" class="filter" placeholder="Filter waypoints" aria-label="Filter waypoints" hidden>
       <div id="wps" class="list"></div>
       <p id="wpMsg" class="hint"></p>
@@ -42,7 +70,7 @@
   <div class="tab" id="t-people" hidden>
     <section>
       <div id="people" class="list"></div>
-      <div id="who" hidden><label class="check" id="whoRow"><input type="checkbox" id="whoOn"><span>Show account names</span></label><p id="whoMsg" class="hint"></p><button id="whoGo" class="btn" hidden>Try again</button></div>
+      <div id="who" hidden><label class="layer" id="whoRow"><i data-ic="users"></i><span>Show account names</span><input type="checkbox" role="switch" id="whoOn"></label><p id="whoMsg" class="hint"></p><button id="whoGo" class="btn" hidden>Try again</button></div>
     </section>
   </div>
   <div class="tab" id="t-pics" hidden>
@@ -70,8 +98,6 @@
       <label class="row"><span>Time of day</span><output id="oTime"></output><input type="range" id="time" min="0" max="23900" step="100" value="6000"></label>
       <label class="row"><span>Cut away above</span><output id="oSlice"></output><input type="range" id="slice" min="-64" max="320" value="320"></label>
       <label class="row"><span>Brightness</span><output id="oBright"></output><input type="range" id="bright" min="0" max="60" value="8"></label>
-      <label class="check"><input type="checkbox" id="caves"><span>Draw dark caves</span></label>
-      <label class="check" id="picRow"><input type="checkbox" id="picOn" checked><span>Show images, maps and paintings</span></label>
     </section>
     <section>
       <h2>Textures</h2>
@@ -79,33 +105,43 @@
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
     </section>
   </div>
-  <div class="tab" id="t-world" hidden><section><dl id="info"></dl></section></div>
+  <div class="tab" id="t-world" hidden><section><dl id="info" class="data"></dl></section></div>
 </aside>
 
-<div id="marks" aria-hidden="true"></div>
-<dialog id="stats" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><select id="stWho" aria-label="Player"></select><button id="stClose" class="btn">Close</button></header><div id="stBody"></div></dialog>
-<div id="inspect" hidden role="status"></div>
-<div id="help" hidden><h2>Controls</h2><button class="x" id="helpClose" aria-label="Close">×</button><dl id="keys"></dl></div>
-<footer id="hud" hidden><span id="pos"></span><button id="helpBtn" aria-expanded="false" aria-controls="help">Controls</button><span id="busy" role="status"></span></footer>
-<div id="toast" role="alert" hidden></div>
+<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl></div>
+
+<footer id="pill" class="glass" hidden>
+  <span id="pillIc"></span>
+  <span class="xyz"><i>X</i><b id="px"></b><i>Y</i><b id="py"></b><i>Z</i><b id="pz"></b></span>
+  <hr>
+  <button id="zout" class="tool small" aria-label="Zoom out" data-tip="Zoom out" data-key="−"><i data-ic="minus"></i></button><output id="zoom"></output><button id="zin" class="tool small" aria-label="Zoom in" data-tip="Zoom in" data-key="+"><i data-ic="plus"></i></button>
+  <span id="busy" role="status"></span>
+</footer>
 
 <main id="start">
-  <div class="card">
-    <h1>Open a Minecraft world</h1>
-    <p>Java Edition saves from any version. Files are read on this computer and never uploaded.</p>
-    <div class="btns big"><button id="oZip" class="btn main">Choose .zip</button><button id="oDir" class="btn main">Choose folder</button></div>
-    <p class="drop" id="dropHint">or drop either one anywhere on this page</p>
+  <div class="empty">
+    <div id="zone">
+      <span class="badge"><i data-ic="cube"></i></span>
+      <h1>Drop a world here</h1>
+      <p>A <code>level.dat</code>, a folder of <code>.mca</code> region files, or a <code>.zip</code></p>
+      <div class="btns"><button id="oZip" class="btn main"><i data-ic="archive"></i>Choose .zip</button><button id="oDir" class="btn"><i data-ic="folder"></i>Choose folder</button></div>
+      <p id="startMsg" role="status"></p>
+    </div>
+    <div id="pick" hidden></div>
     <section id="mine" hidden aria-label="Worlds on this computer">
       <input type="search" id="mineq" class="filter" placeholder="Filter worlds" aria-label="Filter worlds" hidden>
       <div id="mineList" class="list"></div>
+      <p class="hint"><span id="mineMsg" role="status"></span><button id="mineHidden" class="link" hidden></button></p>
     </section>
-    <div class="where" id="where"><span>Saves are usually in</span><code id="savePath"></code><button id="copyPath" class="link">Copy</button></div>
-    <button id="oDemo" class="link">Explore this sample island instead</button>
-    <p id="startMsg" role="status"></p>
-    <div id="pick" hidden></div>
+    <p class="where" id="where">Saves are usually in <code id="savePath"></code><button id="copyPath" class="link">Copy</button></p>
+    <p class="foot"><span>Java Edition, any version. Files never leave this computer.</span><button id="oDemo" class="link">Explore a sample island</button><button id="closeStart" class="link" hidden>Back to the current world</button></p>
   </div>
 </main>
+
+<dialog id="stats" class="glass" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><select id="stWho" aria-label="Player"></select><button id="stClose" class="tool" aria-label="Close"><i data-ic="close"></i></button></header><div id="stBody"></div></dialog>
+<div id="toast" class="glass" role="alert" hidden></div>
 <div id="dropper" hidden><p>Drop to open</p></div>
+<div id="tip" class="glass" role="tooltip" hidden></div>
 <input type="file" id="fZip" accept=".zip,.mclevel,.mine,.dat,.mca,.mcr" multiple hidden>
 <input type="file" id="fDir" webkitdirectory hidden>
 <input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
