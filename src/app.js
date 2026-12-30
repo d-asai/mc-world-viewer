@@ -58,7 +58,7 @@ function startApp() {
       const ex = exists(cx, cz); if (!ex) { if (ex === undefined) left++; continue; } left++; if (!c) wait.push([cx, cz]);
       const w = ownerOf(cx, cz); if (w.busy >= 4) continue;
       if (!c) chunks.set(k, (c = { cx, cz })); c.busy = true; const g = gen, ep = epoch;
-      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
+      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
     }
     pending = left; plates = wait;
   }
@@ -78,10 +78,14 @@ function startApp() {
   }
 
   // ---- controls ----
-  const keys = new Set(); let speed = 22, last = performance.now(), drag = null;
-  const typing = (e) => /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-  addEventListener('keydown', (e) => { if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'KeyM') return setView(view === '3d' ? 'map' : '3d'); if (k === 'KeyI') return drawer(!open); if (k === 'Equal' || k === 'NumpadAdd') return zoomBy(1); if (k === 'Minus' || k === 'NumpadSubtract') return zoomBy(-1); if (k === 'KeyR') return T.measure(!T.ms.on); if (k === 'KeyB') { drawer(true); tabs('places'); return setTimeout(() => $('bmIn').focus()); } if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); if (/^(Key[WASDEQC]|Space|Arrow\w+|Shift\w+)$/.test(k)) { if (k === 'Space' && e.target.tagName === 'BUTTON') return; if (k.startsWith('Arrow') && e.target.type === 'range') return; keys.add(k); e.preventDefault(); touch(); } });
-  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  const keys = new Set(), held = (a) => { for (const k of keys) if (P.K.action(k) === a) return 1; return 0; }; let last = performance.now(), drag = null;
+  const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1) };
+  addEventListener('keydown', (e) => {
+    if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); const a = P.K.action(k); if (!a) return;
+    if (/^(Space|Enter)$/.test(k) && e.target.tagName === 'BUTTON') return; if (/^(Arrow|Home|End|Page)/.test(k) && e.target.type === 'range') return; if (MOVES.has(a)) { keys.add(KeyMap.of(k)); e.preventDefault(); return touch(); } if (e.repeat && !a.startsWith('zoom')) return; e.preventDefault(); DO[a]();
+  });
+  addEventListener('keyup', (e) => keys.delete(KeyMap.of(e.code))); addEventListener('blur', () => keys.clear());
   const gl = $('gl'), dpr = () => Math.min(2, devicePixelRatio || 1), ptrs = new Map();
   gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, b: e.button }; gl.classList.add('drag'); if (document.activeElement) document.activeElement.blur(); });
   gl.addEventListener('pointermove', (e) => {
@@ -92,11 +96,12 @@ function startApp() {
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); if (world) fly(-Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY)) * 0.14 * (e.shiftKey ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
   function move(dt) {
-    if (!keys.size) return; const has = (...k) => k.some((q) => keys.has(q)), v = speed * dt * (has('ShiftLeft', 'ShiftRight') ? 4 : 1), f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), u = has('KeyE', 'Space') - has('KeyQ', 'KeyC');
+    if (!keys.size || !world) return; const v = P.speed * dt * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
+    if (view === 'map') { if (f || r) { const k = (v * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); cam.x += (-s * f - c * r) * v; cam.z += (c * f - s * r) * v; cam.y += u * v; if (f || r || u) touch();
   }
 
@@ -112,7 +117,7 @@ function startApp() {
     requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
     if (due) { due = false; schedule(); }
     const cover = world && open && !smallScreen() ? $('panel').offsetWidth + 12 : 0; if (inset !== cover) { inset = still() || Math.abs(cover - inset) < 1 ? cover : inset + (cover - inset) * Math.min(1, dt * 18); touch(); mapMoved(); }
-    if (view === 'map') return drawMap();
+    if (view === 'map') { move(dt); return drawMap(); }
     if (!dim) return; if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
     move(dt); const pose = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].join(); if (pose !== seen) { seen = pose; movedAt = now; cur.stale = true; }
     const moving = drag || now - movedAt < 250 || (R.soft && pending > 0), full = R.soft ? Math.min(1, dpr()) : dpr(), px = moving ? full * quality : full, w = Math.max(1, Math.round(vw() * px)), h = Math.max(1, Math.round(innerHeight * px)); if (gl.width !== w || gl.height !== h) { gl.width = w; gl.height = h; touch(); }
@@ -148,10 +153,15 @@ function startApp() {
     text('chCam', `${big(cam.x)} ${big(cam.y)} ${big(cam.z)}, ${COMP[Math.round(t * 8) % 8]}`);
   }
   const zoomBy = (d) => (view === 'map' ? zoomAt(d > 0 ? 1.5 : 1 / 1.5, midX(), innerHeight / 2) : fly(d * 14)); $('zin').onclick = () => zoomBy(1); $('zout').onclick = () => zoomBy(-1);
-  function hudBusy() { if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : T.loading ? 'Loading mod textures' : ''); $('busy').className = t ? 'on' : ''; text('busy', t || (meshErrors && view === '3d' ? `${meshErrors} damaged chunk${meshErrors > 1 ? 's' : ''} skipped` : '')); }
+  function hudBusy() {
+    if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : T.loading ? 'Loading mod textures' : ''), bad = t ? [] : view === 'map' ? [...tiles.values()].flatMap((q) => (q.bad || []).flatMap((l) => l || [])) : [...chunks.values()].filter((c) => c.err).map((c) => c.err);
+    $('busy').className = t ? 'on' : ''; text('busy', t || (bad.length ? `${big(bad.length)} chunk${bad.length > 1 ? 's' : ''} could not be read` : '')); if (bad.length) $('busy').dataset.tip = `They are damaged or still being saved by the game: ${bad[0]}`; else delete $('busy').dataset.tip;
+  }
   let opening = '';
-  const KEYS = { '3d': [['W A S D', 'Fly'], ['E  Q', 'Up and down'], ['Shift', 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to the map'], ['I', 'Show or hide inspector']], map: [['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to 3D'], ['I', 'Show or hide inspector']] };
-  function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...k.split(/ +/).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
+  // [keys the user can change] or a fixed text, and what it does
+  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
+  function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...(Array.isArray(k) ? k.map((q) => P.name(q)) : [k]).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
+  $('helpEdit').onclick = () => { drawer(true); tabs('view'); $('keysTop').scrollIntoView({ block: 'start' }); };
   $('helpBtn').onclick = () => { helpUI($('help').hidden); }; $('helpClose').onclick = () => { helpUI(false); try { localStorage.setItem('mcwv-help', 'seen'); } catch (e) {} };
 
   // ---- inspector ----
@@ -193,7 +203,7 @@ function startApp() {
       const w = ownerOf(cx, cz); if (w.busy >= 2) continue; if (dim.kind === 'region') { const r = regionIdx.get(t.x + ',' + t.z); if (!r.bits) { loadIndex(t.x + ',' + t.z, r); continue; } let any = 0; for (let a = 0; a < CELL; a++) for (let b = 0; b < CELL; b++) any |= r.bits[((cx + a) & 31) + ((cz + b) & 31) * 32]; if (!any) { t.st[j] = 2; mapLeft--; continue; } }
       t.st[j] = 1; const g = mapGen, ep = epoch;
       call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((m) => {
-        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
+        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
         const X = (j & 3) * 128, Z = (j >> 2) * 128; t.c.putImageData(new ImageData(px, 128, 128), X, Z); t.m.clearRect(X / 8, Z / 8, 16, 16); t.m.drawImage(t.cv, X, Z, 128, 128, X / 8, Z / 8, 16, 16); mapDirty = true;
       }, () => { if (g === mapGen && ep === epoch) t.st[j] = 2; }).finally(() => { mapTodo = true; });
     }
@@ -411,7 +421,7 @@ function startApp() {
 
   // ---- everything in tools.js ----
   const A = {
-    $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p) => api(p), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
+    $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p, body) => api(p, body), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
     refresh: () => { if ($('stats').open && shows === 'inv' && openPlayer.now) openPlayer(openPlayer.now, 'inv'); T.findUI(true); }, drawing: () => (view === 'map' ? mapLeft : pending) > 0, redraw: () => { mapDirty = true; }, surveyAll: () => surveyWorld(world, true), setBase: (b, n) => { base = b; if (n !== undefined) note = n; }, layer: (l) => (l < PATTERNS.length ? { size: 16, px: R.proc[l] } : { size: look.size, px: look.list[l - PATTERNS.length] }),
     indexAll: async (x0, z0, x1, z1) => { if (dim.kind === 'region') await Promise.all([...regionIdx].filter(([, r]) => !r.bits && r.x * 512 <= x1 && r.x * 512 + 511 >= x0 && r.z * 512 <= z1 && r.z * 512 + 511 >= z0).map(([k, r]) => loadIndex(k, r))); },
     get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; },
@@ -422,7 +432,7 @@ function startApp() {
   const status = (m, err) => { $('startMsg').textContent = m; $('startMsg').className = err ? 'err' : m.endsWith('…') ? 'on' : ''; if (!world) return; opening = !err && m.endsWith('…') ? m : ''; hudBusy(); if (m && !opening && $('start').hidden) toast(m, !err); };
   function fromFiles(list) { return [...list].map((f) => ({ path: cleanPath(f.fullPath || f.webkitRelativePath || f.name), size: f.size, file: f })); }
   // ---- the desktop app: it lists worlds and reads files, and everything else works as in a browser ----
-  const inApp = A.inApp, api = async (p) => { const r = await fetch('/api/' + p); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
+  const inApp = A.inApp, api = async (p, body) => { const r = await fetch('/api/' + p, body ? { method: 'POST', body } : undefined); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
   const diskEntries = (l) => l.entries.map(([path, size]) => ({ path, size, file: { url: `${location.origin}/api/file/${l.key}/${path.split('/').map(encodeURIComponent).join('/')}`, at: 0, size } }));
   let search = {}, showHidden = false, polling = false; const levels = new Map(); // level.dat facts by world and save time
   const fact = (w) => levels.get(w.id + w.modified) || {}, title = (w) => fact(w).title || w.name, pins = new Set(T.store.get('mcwv-pins', [])), unfolded = new Set(), groupKey = (w) => (w && fact(w).seed ? fact(w).seed + '|' + title(w) : null);
@@ -593,7 +603,8 @@ function startApp() {
     status('Listing files…'); const out = [], walk = async (n, pre) => { if (n.isFile) { const f = await new Promise((a, b) => n.file(a, b)).catch(() => null); if (f) out.push({ path: pre + n.name, size: f.size, file: f }); } else { const r = n.createReader(); for (;;) { const b = await new Promise((x, y) => r.readEntries(x, y)); if (!b.length) break; await Promise.all(b.map((c) => walk(c, pre + n.name + '/'))); } } }; for (const i of items) await walk(i, ''); openEntries(out);
   });
 
+  A.store = T.store; A.keysChanged = () => helpUI(); const P = startSettings(A);
   syncUI(); select(null); requestAnimationFrame(frame);
   idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false).then(() => T.textures(world, openId)); } }).catch(() => {});
-  window.__viewer = { T, A, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
+  window.__viewer = { T, A, P, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
 }

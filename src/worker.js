@@ -5,7 +5,7 @@ function startWorker() {
   const getChunk = (cx, cz) => {
     const k = cx + ',' + cz; let p = cache.get(k);
     if (p) { cache.delete(k); cache.set(k, p); return p; }
-    cache.set(k, (p = reader.chunk(cx, cz))); p.catch(() => {});
+    cache.set(k, (p = reader.chunk(cx, cz))); p.catch(() => { if (cache.get(k) === p) cache.delete(k); });
     if (cache.size > LIMIT) cache.delete(cache.keys().next().value);
     return p;
   };

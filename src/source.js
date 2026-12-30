@@ -16,6 +16,8 @@ async function diskBytes({ url, at, size, direct }) {
   const parts = await Promise.all(a === b ? [diskBlock(url, a)] : [diskBlock(url, a), diskBlock(url, b)]), o = at - a * DISK_BLOCK; if (a === b) return parts[0].slice(o, o + size);
   const x = parts[0].subarray(o, o + size), y = parts[1].subarray(0, size - x.length), out = new Uint8Array(x.length + y.length); out.set(x); out.set(y, x.length); return out;
 }
+/** The same file as it is on disk right now, whatever was read before. The game may have made it longer. */
+const freshFile = (f) => { for (const k of diskBlocks.keys()) if (k.startsWith(f.url + '|')) diskBlocks.delete(k); return { url: f.url, at: 0, size: Number.MAX_SAFE_INTEGER, direct: true }; };
 const cut = (f, a, b = f.size) => (f.url ? { url: f.url, at: f.at + Math.min(a, f.size), size: Math.max(0, Math.min(b, f.size) - a), direct: f.direct } : f.slice(a, b));
 async function bytesOf(blob) { return blob.url ? diskBytes(blob) : new Uint8Array(await blob.arrayBuffer()); }
 const bufferOf = async (blob) => (await bytesOf(blob)).buffer;

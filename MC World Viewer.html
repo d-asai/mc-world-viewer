@@ -74,6 +74,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 #toast{position:fixed;z-index:9;left:50%;top:70px;transform:translateX(-50%);max-width:min(520px,92vw);border-color:rgba(248,113,113,.4);padding:9px 14px;border-radius:8px;font-size:13px;background:rgba(22,25,30,.95)}#toast.good{border-color:rgba(16,185,129,.45)}
 #tip{position:fixed;z-index:10;left:0;top:0;display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:500;pointer-events:none;white-space:nowrap;background:rgba(22,25,30,.96)}
 
+/* settings and updates */
+.binds{display:flex;flex-direction:column}.bind{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px}.binds+h2{margin-top:6px}
+.key{min-width:44px;height:28px;padding:0 10px;border-radius:6px;background:var(--press);border:1px solid var(--line);font:13px var(--mono);transition:background-color .12s,border-color .12s}.key:hover{border-color:var(--edge);background:rgba(255,255,255,.16)}.key.on{border-color:var(--go);background:var(--go-soft);color:var(--go-text);font-family:var(--sans)}
+#helpEdit{margin-top:12px;font-size:13px}
+#update{position:fixed;z-index:8;left:50%;bottom:calc(36px + 2*var(--gap));transform:translateX(-50%);width:min(440px,calc(100vw - 2*var(--gap)));border-radius:12px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(22,25,30,.96)}#update h2{font-size:14px}#update summary{cursor:pointer;font-size:13px;color:var(--go-text)}#upNotes{margin-top:8px;max-height:180px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--dim);scrollbar-width:thin}
+
 /* statistics */
 #stats{margin:auto;width:min(960px,calc(100vw - 24px));height:min(720px,calc(100vh - 24px));padding:0;border-radius:12px;background:rgba(22,25,30,.96);color:var(--text)}#stats::backdrop{background:rgba(13,15,18,.6)}#stats[open]{display:flex;flex-direction:column}
 #stats header{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--line)}#stats header h2{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#stFace{width:30px;height:30px;image-rendering:pixelated;border-radius:5px}
@@ -128,12 +134,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   <hr>
   <div class="seg" id="dims" role="group" aria-label="Dimension"></div>
   <hr>
-  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-key="M"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-key="M"><i data-ic="map"></i><span>Map</span></button></div>
+  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-act="map"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-act="map"><i data-ic="map"></i><span>Map</span></button></div>
   <hr>
-  <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-key="R"><i data-ic="ruler"></i></button>
+  <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-act="measure"><i data-ic="ruler"></i></button>
   <button id="shot" class="tool" aria-label="Save image" data-tip="Save image"><i data-ic="camera"></i></button>
   <button id="helpBtn" class="tool" aria-label="Controls" aria-expanded="false" aria-controls="help" data-tip="Controls"><i data-ic="keyboard"></i></button>
-  <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-key="I"><i data-ic="drawer"></i></button>
+  <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-act="panel"><i data-ic="drawer"></i></button>
 </header>
 
 <div id="worldMenu" class="glass" role="dialog" aria-label="Switch world" hidden>
@@ -142,7 +148,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 
 <aside id="panel" class="glass" hidden aria-label="Inspector">
   <nav id="tabs" aria-label="Sections">
-    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Search</button><button data-tab="view"><i data-ic="sliders"></i>View</button><button data-tab="world"><i data-ic="globe"></i>World</button>
+    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Search</button><button data-tab="view"><i data-ic="sliders"></i>Settings</button><button data-tab="world"><i data-ic="globe"></i>World</button>
   </nav>
   <div class="tab" id="t-inspect">
     <section>
@@ -218,6 +224,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   </div>
   <div class="tab" id="t-view" hidden>
     <section>
+      <h2>View</h2>
       <p id="slow" class="hint" hidden>This browser is not using your graphics card, so the view will be slow. In Chrome or Edge, open Settings, then System, turn on graphics acceleration and restart the browser.</p>
       <label class="row"><span>Distance</span><output id="oDist"></output><input type="range" id="dist" min="3" max="40" value="12"></label>
       <label class="row"><span>Time of day</span><output id="oTime"></output><input type="range" id="time" min="0" max="23900" step="100" value="6000"></label>
@@ -229,6 +236,21 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
       <label class="layer" id="autoRow" hidden><i data-ic="image"></i><span>Find textures automatically</span><input type="checkbox" role="switch" id="autoOn"></label>
       <p id="packMsg" class="hint">Showing built-in colours. For the real look, load a client <code>.jar</code> (1.13 or newer) from your <code>versions</code> folder. Resource packs and mod jars can go on top.</p>
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
+    </section>
+    <section id="keysTop">
+      <h2>Flying</h2>
+      <label class="row"><span>Speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <div id="keysMove" class="binds"></div>
+      <h2>Other keys</h2>
+      <div id="keysDo" class="binds"></div>
+      <p id="keysMsg" class="hint" role="status"></p>
+      <button id="keysReset" class="btn quiet" hidden>Reset all keys</button>
+    </section>
+    <section id="updates" hidden>
+      <h2>Updates</h2>
+      <label class="layer"><i data-ic="download"></i><span>Look for updates when the app starts</span><input type="checkbox" role="switch" id="upAuto"></label>
+      <p id="upMsg" class="hint" role="status"></p>
+      <button id="upCheck" class="btn">Check now</button>
     </section>
   </div>
   <div class="tab" id="t-world" hidden>
@@ -255,19 +277,26 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   <div id="msBody" hidden>
     <dl class="data"><dt>Distance</dt><dd id="msDist"></dd><dt>Size X, Y, Z</dt><dd id="msSize"></dd><dt>Floor area</dt><dd id="msArea"></dd><dt>Volume</dt><dd id="msVol"></dd></dl>
     <div class="range"><label>From Y<input id="msLow" class="mono" inputmode="numeric" autocomplete="off"></label><label>To Y<input id="msHigh" class="mono" inputmode="numeric" autocomplete="off"></label></div>
-    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file without colours, 1 mm per block"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
+    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msBlend" class="btn" data-tip="Starts Blender with the model, its textures and daylight" hidden><i data-ic="cube"></i>Open in Blender</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file for 3D printers, 1 mm per block. It has no colours"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
   </div>
 </div>
 
 <div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
-<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl></div>
+<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change keys and speed</button></div>
+
+<section id="update" class="glass" role="region" aria-labelledby="upTitle" hidden>
+  <h2 id="upTitle"></h2>
+  <p id="upText" class="hint" role="status"></p>
+  <details id="upMore"><summary>What is new</summary><div id="upNotes"></div></details>
+  <div class="btns"><button id="upGo" class="btn main">Update now</button><button id="upNot" class="btn">Not now</button><button id="upSkip" class="btn quiet">Skip this version</button></div>
+</section>
 
 <footer id="pill" class="glass" hidden>
   <span id="pillIc"></span>
   <span class="xyz"><i>X</i><b id="px"></b><i>Y</i><b id="py"></b><i>Z</i><b id="pz"></b></span>
   <hr>
-  <button id="zout" class="tool small" aria-label="Zoom out" data-tip="Zoom out" data-key="−"><i data-ic="minus"></i></button><output id="zoom"></output><button id="zin" class="tool small" aria-label="Zoom in" data-tip="Zoom in" data-key="+"><i data-ic="plus"></i></button>
+  <button id="zout" class="tool small" aria-label="Zoom out" data-tip="Zoom out" data-act="zoomout"><i data-ic="minus"></i></button><output id="zoom"></output><button id="zin" class="tool small" aria-label="Zoom in" data-tip="Zoom in" data-act="zoomin"><i data-ic="plus"></i></button>
   <span id="busy" role="status"></span>
 </footer>
 
@@ -300,7 +329,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 <input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
 <input type="file" id="fCompare" accept=".zip" multiple hidden>
 <input type="file" id="fPack" accept=".jar,.zip" multiple hidden>
-<script id="core">const BUILT = '2026-12-30 04:22';
+<script id="core">const BUILT = '2026-12-30 21:55';
 // Generated by tools/gen_data.py - derived facts only (average colours, default states, biome tints).
 const PROP_DEFAULTS={"face":"wall","facing":"north","powered":"false","half":"bottom","hinge":"left","open":"false","east":"false","north":"false","south":"false","waterlogged":"false","west":"false","in_wall":"false","attached":"false","rotation":"0","distance":"7","persistent":"false","axis":"y","stage":"0","side_chain":"unconnected","type":"bottom","shape":"straight","up":"true","age":"0","leaves":"none","honey_level":"0","attachment":"floor","tilt":"none","occupied":"false","part":"foot","candles":"1","lit":"false","has_bottle_0":"false","has_bottle_1":"false","has_bottle_2":"false","down":"false","drag":"true","bites":"0","power":"0","sculk_sensor_phase":"inactive","signal_fire":"false","berries":"false","conditional":"false","slot_0_occupied":"false","slot_1_occupied":"false","slot_2_occupied":"false","slot_3_occupied":"false","slot_4_occupied":"false","slot_5_occupied":"false","mode":"compare","level":"0","copper_golem_pose":"standing","hanging":"false","crafting":"false","orientation":"north_up","triggered":"false","creaking_heart_state":"uprooted","natural":"false","inverted":"false","cracked":"false","hydration":"0","eye":"false","moisture":"0","snowy":"false","enabled":"true","has_record":"false","segment_amount":"1","has_book":"false","instrument":"harp","note":"0","tip":"true","bottom":"true","flower_amount":"1","extended":"false","short":"false","thickness":"tip","vertical_direction":"up","delay":"1","locked":"false","charges":"0","bloom":"false","can_summon":"false","shrieking":"false","pickles":"1","hatch":"0","layers":"1","dusted":"0","unstable":"false","ominous":"false","trial_spawner_state":"inactive","disarmed":"false","eggs":"1","vault_state":"inactive"};
 const BLOCK_DEFAULTS={"acacia_door":{"half":"lower"},"activator_rail":{"shape":"north_south"},"amethyst_cluster":{"facing":"up"},"andesite_wall":{"east":"none","north":"none","south":"none","west":"none"},"bamboo_door":{"half":"lower"},"birch_door":{"half":"lower"},"black_shulker_box":{"facing":"up"},"blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"blue_shulker_box":{"facing":"up"},"brain_coral":{"waterlogged":"true"},"brain_coral_fan":{"waterlogged":"true"},"brain_coral_wall_fan":{"waterlogged":"true"},"brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"brown_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"brown_shulker_box":{"facing":"up"},"bubble_coral":{"waterlogged":"true"},"bubble_coral_fan":{"waterlogged":"true"},"bubble_coral_wall_fan":{"waterlogged":"true"},"campfire":{"lit":"true"},"cherry_door":{"half":"lower"},"chest":{"type":"single"},"chorus_plant":{"up":"false"},"cobbled_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"conduit":{"waterlogged":"true"},"copper_chest":{"type":"single"},"copper_door":{"half":"lower"},"crimson_door":{"half":"lower"},"cyan_shulker_box":{"facing":"up"},"dark_oak_door":{"half":"lower"},"dead_brain_coral":{"waterlogged":"true"},"dead_brain_coral_fan":{"waterlogged":"true"},"dead_brain_coral_wall_fan":{"waterlogged":"true"},"dead_bubble_coral":{"waterlogged":"true"},"dead_bubble_coral_fan":{"waterlogged":"true"},"dead_bubble_coral_wall_fan":{"waterlogged":"true"},"dead_fire_coral":{"waterlogged":"true"},"dead_fire_coral_fan":{"waterlogged":"true"},"dead_fire_coral_wall_fan":{"waterlogged":"true"},"dead_horn_coral":{"waterlogged":"true"},"dead_horn_coral_fan":{"waterlogged":"true"},"dead_horn_coral_wall_fan":{"waterlogged":"true"},"dead_tube_coral":{"waterlogged":"true"},"dead_tube_coral_fan":{"waterlogged":"true"},"dead_tube_coral_wall_fan":{"waterlogged":"true"},"deepslate_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"deepslate_tile_wall":{"east":"none","north":"none","south":"none","west":"none"},"detector_rail":{"shape":"north_south"},"diorite_wall":{"east":"none","north":"none","south":"none","west":"none"},"end_rod":{"facing":"up"},"end_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"exposed_copper_chest":{"type":"single"},"exposed_copper_door":{"half":"lower"},"exposed_lightning_rod":{"facing":"up"},"fire":{"up":"false"},"fire_coral":{"waterlogged":"true"},"fire_coral_fan":{"waterlogged":"true"},"fire_coral_wall_fan":{"waterlogged":"true"},"glow_lichen":{"up":"false"},"granite_wall":{"east":"none","north":"none","south":"none","west":"none"},"gray_shulker_box":{"facing":"up"},"green_shulker_box":{"facing":"up"},"hopper":{"facing":"down"},"horn_coral":{"waterlogged":"true"},"horn_coral_fan":{"waterlogged":"true"},"horn_coral_wall_fan":{"waterlogged":"true"},"iron_door":{"half":"lower"},"jungle_door":{"half":"lower"},"large_amethyst_bud":{"facing":"up"},"large_fern":{"half":"lower"},"light":{"level":"15"},"light_blue_shulker_box":{"facing":"up"},"light_gray_shulker_box":{"facing":"up"},"lightning_rod":{"facing":"up"},"lilac":{"half":"lower"},"lime_shulker_box":{"facing":"up"},"magenta_shulker_box":{"facing":"up"},"mangrove_door":{"half":"lower"},"medium_amethyst_bud":{"facing":"up"},"mossy_cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"mossy_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"moving_piston":{"type":"normal"},"mud_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"mushroom_stem":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"nether_portal":{"axis":"x"},"oak_door":{"half":"lower"},"observer":{"facing":"south"},"orange_shulker_box":{"facing":"up"},"oxidized_copper_chest":{"type":"single"},"oxidized_copper_door":{"half":"lower"},"oxidized_lightning_rod":{"facing":"up"},"pale_moss_carpet":{"east":"none","north":"none","south":"none","west":"none"},"pale_oak_door":{"half":"lower"},"peony":{"half":"lower"},"pink_shulker_box":{"facing":"up"},"piston_head":{"type":"normal"},"pitcher_crop":{"half":"lower"},"pitcher_plant":{"half":"lower"},"polished_blackstone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"powder_snow_cauldron":{"level":"1"},"powered_rail":{"shape":"north_south"},"prismarine_wall":{"east":"none","north":"none","south":"none","west":"none"},"purple_shulker_box":{"facing":"up"},"rail":{"shape":"north_south"},"red_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"red_nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_shulker_box":{"facing":"up"},"redstone_torch":{"lit":"true"},"redstone_wall_torch":{"lit":"true"},"redstone_wire":{"east":"none","north":"none","south":"none","west":"none"},"resin_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"resin_clump":{"up":"false"},"rose_bush":{"half":"lower"},"sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"scaffolding":{"bottom":"false"},"sculk_vein":{"up":"false"},"sea_pickle":{"waterlogged":"true"},"shulker_box":{"facing":"up"},"small_amethyst_bud":{"facing":"up"},"small_dripleaf":{"half":"lower"},"soul_campfire":{"lit":"true"},"spruce_door":{"half":"lower"},"stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"structure_block":{"mode":"load"},"sunflower":{"half":"lower"},"tall_grass":{"half":"lower"},"tall_seagrass":{"half":"lower"},"test_block":{"mode":"start"},"trapped_chest":{"type":"single"},"tube_coral":{"waterlogged":"true"},"tube_coral_fan":{"waterlogged":"true"},"tube_coral_wall_fan":{"waterlogged":"true"},"tuff_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"vine":{"up":"false"},"warped_door":{"half":"lower"},"water_cauldron":{"level":"1"},"waxed_copper_chest":{"type":"single"},"waxed_copper_door":{"half":"lower"},"waxed_exposed_copper_chest":{"type":"single"},"waxed_exposed_copper_door":{"half":"lower"},"waxed_exposed_lightning_rod":{"facing":"up"},"waxed_lightning_rod":{"facing":"up"},"waxed_oxidized_copper_chest":{"type":"single"},"waxed_oxidized_copper_door":{"half":"lower"},"waxed_oxidized_lightning_rod":{"facing":"up"},"waxed_weathered_copper_chest":{"type":"single"},"waxed_weathered_copper_door":{"half":"lower"},"waxed_weathered_lightning_rod":{"facing":"up"},"weathered_copper_chest":{"type":"single"},"weathered_copper_door":{"half":"lower"},"weathered_lightning_rod":{"facing":"up"},"white_shulker_box":{"facing":"up"},"yellow_shulker_box":{"facing":"up"}};
@@ -587,6 +616,8 @@ async function diskBytes({ url, at, size, direct }) {
   const parts = await Promise.all(a === b ? [diskBlock(url, a)] : [diskBlock(url, a), diskBlock(url, b)]), o = at - a * DISK_BLOCK; if (a === b) return parts[0].slice(o, o + size);
   const x = parts[0].subarray(o, o + size), y = parts[1].subarray(0, size - x.length), out = new Uint8Array(x.length + y.length); out.set(x); out.set(y, x.length); return out;
 }
+/** The same file as it is on disk right now, whatever was read before. The game may have made it longer. */
+const freshFile = (f) => { for (const k of diskBlocks.keys()) if (k.startsWith(f.url + '|')) diskBlocks.delete(k); return { url: f.url, at: 0, size: Number.MAX_SAFE_INTEGER, direct: true }; };
 const cut = (f, a, b = f.size) => (f.url ? { url: f.url, at: f.at + Math.min(a, f.size), size: Math.max(0, Math.min(b, f.size) - a), direct: f.direct } : f.slice(a, b));
 async function bytesOf(blob) { return blob.url ? diskBytes(blob) : new Uint8Array(await blob.arrayBuffer()); }
 const bufferOf = async (blob) => (await bytesOf(blob)).buffer;
@@ -986,7 +1017,7 @@ class Chunk {
 /** bare: leave out the lighting, for when only the blocks matter. */
 function decodeChunk(root, cx, cz, dim, bare) {
   const c = new Chunk(cx, cz), L = root.Level || root; c.noSky = dim.noSky; c.dataVersion = root.DataVersion;
-  c.status = L.status || L.Status; let hasSky = false;
+  c.status = L.status || L.Status; c.elsewhere = L.xPos !== undefined && L.zPos !== undefined && (L.xPos !== cx || L.zPos !== cz); let hasSky = false;
   c.be = L.block_entities || L.TileEntities || []; c.ents = Array.isArray(L.Entities) ? L.Entities.filter((e) => HANGING.test(e.id || '')) : [];
   const secs = L.sections || L.Sections;
   if (secs) {
@@ -1096,15 +1127,16 @@ class DimReader {
     if (!h) { const e = this.map.get(k); h = e ? readHead(e, 4096) : Promise.resolve(null); this.heads.set(k, h); }
     return h;
   }
-  async raw(cx, cz) {
+  /** now: { e, h } reads through another entry and header than the ones remembered. */
+  async raw(cx, cz, now) {
     const d = this.dim;
     if (d.kind === 'alpha') { const e = this.map.get(cx + ',' + cz); return e ? autoInflate(await readEntry(e)) : null; }
-    const k = (cx >> 5) + ',' + (cz >> 5), h = await this.head(k); if (!h) return null;
+    const k = (cx >> 5) + ',' + (cz >> 5), h = now ? now.h : await this.head(k), file = now ? now.e : this.map.get(k); if (!h) return null;
     const i = ((cx & 31) + (cz & 31) * 32) * 4, off = (h[i] << 16) | (h[i + 1] << 8) | h[i + 2], n = h[i + 3];
     if (!off || !n) return null;
-    let b = await readRange(this.map.get(k), off * 4096, n * 4096); if (b.length < 5) return null;
+    let b = await readRange(file, off * 4096, n * 4096); if (b.length < 5) throw new Error('The file ends before this chunk');
     const len = new DataView(b.buffer, b.byteOffset).getUint32(0); let type = b[4], data = b.subarray(5, 4 + len);
-    if (len > b.length - 4 && n === 255) data = (await readRange(this.map.get(k), off * 4096, len + 4)).subarray(5);
+    if (len > b.length - 4 && n === 255) data = (await readRange(file, off * 4096, len + 4)).subarray(5);
     if (type & 128 && type !== 255) { type &= 127; const e = this.mcc.get(cx + ',' + cz); if (!e) throw new Error('Missing external chunk file'); data = await readEntry(e); }
     if (type === 1) return gunzip(data);
     if (type === 2) return unzlib(data);
@@ -1115,14 +1147,23 @@ class DimReader {
   }
   /** Pictures hanging in a chunk: maps in frames, paintings, and tiles placed by server plugins. */
   async pictures(cx, cz, c) {
-    let list = c.ents || []; if (this.ent) try { const u = await this.ent.raw(cx, cz); if (u && u.length) list = list.concat(NBT.parse(u, SKIP_ENT).Entities || []); } catch (e) { /* damaged entity data does not stop the terrain */ }
+    let list = c.ents || []; if (this.ent) try { list = list.concat((await this.ent.settled(cx, cz, async (now) => { const u = await this.ent.raw(cx, cz, now), o = u && u.length ? NBT.parse(u, SKIP_ENT) : {}, p = o.Position; return { l: o.Entities || [], elsewhere: !!p && p.length === 2 && (p[0] !== cx || p[1] !== cz) }; })).l); } catch (e) { /* damaged entity data does not stop the terrain */ }
     return hangingPics(list).concat(this.placed.get(cx + ',' + cz) || []);
   }
   async chunk(cx, cz) {
     if (this.dim.kind === 'flat') return this.flat(cx, cz);
     if (this.dim.kind === 'demo') return demoChunk(cx, cz, this.dim);
-    const u8 = await this.raw(cx, cz); if (!u8 || !u8.length) return null;
-    const c = decodeChunk(NBT.parse(u8, SKIP_TAGS), cx, cz, this.dim); c.bytes = u8.length; return c;
+    return this.settled(cx, cz, async (now) => { const u8 = await this.raw(cx, cz, now); if (!u8 || !u8.length) return null; const c = decodeChunk(NBT.parse(u8, SKIP_TAGS), cx, cz, this.dim); c.bytes = u8.length; return c; });
+  }
+  /** The game may be saving this world, which moves chunks to other places in the file. When what was read does not make sense, looks up where it is now. */
+  async settled(cx, cz, read) {
+    const k = (cx >> 5) + ',' + (cz >> 5), e = this.dim.kind === 'region' && this.map.get(k); if (!e || e.z || !e.file.url) return read();
+    let c = null, err = null; try { c = await read(); if (!c || !c.elsewhere) return c; } catch (x) { err = x; }
+    for (let i = 0, was = ''; i < 5; i++) {
+      const now = { e: { ...e, file: freshFile(e.file) }, h: null }; now.h = await readRange(now.e, 0, 4096); const at = ((cx & 31) + (cz & 31) * 32) * 4, place = now.h.subarray(at, at + 4).join(); if (place === was) break; was = place;
+      this.heads.set(k, Promise.resolve(now.h)); this.map.set(k, { ...e, file: { ...e.file, size: Number.MAX_SAFE_INTEGER } }); err = null; try { c = await read(now); if (!c || !c.elsewhere) return c; } catch (x) { err = x; }
+    }
+    if (err) throw err; return c; // damaged, or a region file that was moved by hand
   }
   flat(cx, cz) {
     const d = this.dim, { w, h, l } = d; if (cx < 0 || cz < 0 || cx * 16 >= w || cz * 16 >= l) return null;
@@ -2115,11 +2156,11 @@ function columnTop(c, x, z, sliceY, nether) {
 }
 /** Top-down image of n x n chunks. Missing chunks stay transparent. */
 async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
-  const W = n * 16, px = new Uint8ClampedArray(W * W * 4), want = new Set(); let any = false;
+  const W = n * 16, px = new Uint8ClampedArray(W * W * 4), want = new Set(), bad = []; let any = false;
   for (let i = 0; i < n; i++) {
     const h = new Int16Array(16).fill(-9999), first = await getChunk(cx0 + i, cz0 - 1).catch(() => null); if (first) for (let x = 0; x < 16; x++) { const t = columnTop(first, x, 15, sliceY, dim.nether); if (t) h[x] = t.y; }
     for (let j = 0; j < n; j++) {
-      const c = await getChunk(cx0 + i, cz0 + j).catch(() => null); if (!c) { h.fill(-9999); continue; }
+      const c = await getChunk(cx0 + i, cz0 + j).catch((e) => { bad.push(String((e && e.message) || e)); return null; }); if (!c) { h.fill(-9999); continue; }
       for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
         const t = columnTop(c, x, z, sliceY, dim.nether); if (!t) { h[x] = -9999; continue; }
         any = true; const bc = biomeColors(c.biome(x, t.y, z)); let [rgb, tint, more] = mapColor(t.floorId || t.id); if (more) want.add(more); if (tint) rgb = tint > 3 ? mul(rgb, tint & 0xffffff) : mul(rgb, bc[tint]);
@@ -2130,7 +2171,7 @@ async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
       }
     }
   }
-  return any ? { px, want: want.size ? [...want] : null } : null;
+  return any || bad.length ? { px, want: want.size ? [...want] : null, bad: bad.length ? bad : null } : null;
 }
 
 /** BigInt / typed-array free copy of NBT for the UI. */
@@ -2208,21 +2249,31 @@ function shrink(px, w, h, k) {
 class GlbBuilder {
   constructor(origin, texture) { this.o = origin; this.texture = texture; this.tiles = new Map(); this.sets = [0, 1].map(() => ({ pos: [], uv: [], quads: 0 })); }
   get quads() { return this.sets[0].quads + this.sets[1].quads; }
+  /** key: layer and colour, or several of them from bottom to top. */
+  tile(key) { let id = this.tiles.get(key); if (id === undefined) this.tiles.set(key, (id = this.tiles.size)); return id; }
   add(cx, cz, m) {
     [m.solid, m.trans].forEach((buf, k) => {
-      const n = buf ? buf.byteLength / STRIDE : 0; if (!n) return; const i16 = new Int16Array(buf), f32 = new Float32Array(buf), u32 = new Uint32Array(buf), u8 = new Uint8Array(buf), pos = new Float32Array(n * 3), uv = new Float32Array(n * 3), S = this.sets[k];
-      for (let i = 0; i < n; i++) {
-        const b = i * STRIDE, t = u32[(b >> 2) + 2], first = (i & ~3) * STRIDE; pos[i * 3] = cx * 16 + i16[b >> 1] / 256 - this.o[0]; pos[i * 3 + 1] = m.y0 + f32[(b >> 2) + 1] - this.o[1]; pos[i * 3 + 2] = cz * 16 + i16[(b >> 1) + 1] / 256 - this.o[2];
-        const g = u8[first + 18] & 1 ? 1.275 : 1, q = (v) => Math.min(31, Math.round((v * g) / 8.226)), key = (t & 4095) | (q(u8[first + 12]) << 12) | (q(u8[first + 13]) << 17) | (q(u8[first + 14]) << 22); let id = this.tiles.get(key); if (id === undefined) this.tiles.set(key, (id = this.tiles.size));
-        uv[i * 3] = ((t >>> 12) & 1023) / 512; uv[i * 3 + 1] = (t >>> 22) / 512; uv[i * 3 + 2] = id;
+      const n = buf ? buf.byteLength / STRIDE : 0; if (!n) return; const i16 = new Int16Array(buf), f32 = new Float32Array(buf), u32 = new Uint32Array(buf), u8 = new Uint8Array(buf), pos = new Float32Array(n * 3), uv = new Float32Array(n * 3), S = this.sets[k], seen = new Map(), q = (v) => Math.min(31, Math.round(v / 8.226)); let o = 0;
+      for (let i = 0; i < n; i += 4) {
+        const first = i * STRIDE, g = u8[first + 18] & 1 ? 1.275 : 1, key = (u32[(first >> 2) + 2] & 4095) | (q(u8[first + 12] * g) << 12) | (q(u8[first + 13] * g) << 17) | (q(u8[first + 14] * g) << 22), p = [], t = [];
+        for (let j = i; j < i + 4; j++) { const b = j * STRIDE, w = u32[(b >> 2) + 2]; p.push(cx * 16 + i16[b >> 1] / 256 - this.o[0], m.y0 + f32[(b >> 2) + 1] - this.o[1], cz * 16 + i16[(b >> 1) + 1] / 256 - this.o[2]); t.push(((w >>> 12) & 1023) / 512, (w >>> 22) / 512); }
+        // Some faces lie exactly on top of another, like the green edge on the side of grass. Other programs flicker or go black there, so both become one picture.
+        const place = p.join() + '|' + t.join(), under = seen.get(place); if (under && under.key.split('+').length < 4) { under.key += '+' + key; const id = this.tile(under.key); for (let j = 0; j < 4; j++) uv[(under.at + j) * 3 + 2] = id; continue; } seen.set(place, { key: String(key), at: o }); const id = this.tile(String(key));
+        for (let j = 0; j < 4; j++) { pos.set(p.slice(j * 3, j * 3 + 3), (o + j) * 3); uv.set([t[j * 2], t[j * 2 + 1], id], (o + j) * 3); } o += 4;
       }
-      S.pos.push(pos); S.uv.push(uv); S.quads += n / 4;
+      S.pos.push(pos.subarray(0, o * 3)); S.uv.push(uv.subarray(0, o * 3)); S.quads += o / 4;
     });
   }
-  /** The texture sheet: { size, px }. */
+  /** The texture sheet: { size, px }. See-through pixels get the average colour, since some programs show them or blend them into the edges. */
   sheet() {
-    const all = [...this.tiles.keys()], ts = Math.max(16, ...all.slice(0, 200).map((k) => this.texture(k & 4095).size)), cols = Math.max(1, Math.ceil(Math.sqrt(all.length))), size = cols * ts, px = new Uint8ClampedArray(size * size * 4); this.cols = cols; this.ts = ts; this.size = size;
-    all.forEach((k, i) => { const s = this.texture(k & 4095), c = [(k >>> 12) & 31, (k >>> 17) & 31, (k >>> 22) & 31].map((v) => v / 31), f = s.size / ts, X = (i % cols) * ts, Y = Math.floor(i / cols) * ts; for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) { const a = (((y * f) | 0) * s.size + ((x * f) | 0)) * 4, b = ((Y + y) * size + X + x) * 4; px[b] = s.px[a] * c[0]; px[b + 1] = s.px[a + 1] * c[1]; px[b + 2] = s.px[a + 2] * c[2]; px[b + 3] = s.px[a + 3]; } }); return { size, px };
+    const used = new Set([].concat(...this.sets.map((S) => S.uv.map((u) => { const l = new Set(); for (let i = 2; i < u.length; i += 12) l.add(u[i]); return [...l]; }))).flat()), all = [...this.tiles.keys()].filter((_, i) => used.has(i)), slot = new Map(all.map((k, i) => [this.tiles.get(k), i])), layers = (k) => k.split('+').map(Number); for (const S of this.sets) for (const u of S.uv) for (let i = 2; i < u.length; i += 3) u[i] = slot.get(u[i]);
+    const ts = Math.max(16, ...all.slice(0, 200).map((k) => this.texture(layers(k)[0] & 4095).size)), cols = Math.max(1, Math.ceil(Math.sqrt(all.length))), size = cols * ts, px = new Uint8ClampedArray(size * size * 4); this.cols = cols; this.ts = ts; this.size = size;
+    all.forEach((key, i) => {
+      const X = (i % cols) * ts, Y = Math.floor(i / cols) * ts; let sum = [0, 0, 0], n = 0;
+      for (const k of layers(key)) { const s = this.texture(k & 4095), c = [(k >>> 12) & 31, (k >>> 17) & 31, (k >>> 22) & 31].map((v) => v / 31), f = s.size / ts; for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) { const a = (((y * f) | 0) * s.size + ((x * f) | 0)) * 4, b = ((Y + y) * size + X + x) * 4, see = s.px[a + 3] / 255, had = px[b + 3] / 255, now = see + had * (1 - see); if (!see) continue; for (let q = 0; q < 3; q++) px[b + q] = (s.px[a + q] * c[q] * see + px[b + q] * had * (1 - see)) / now; px[b + 3] = now * 255; } }
+      const each = (fn) => { for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) fn(((Y + y) * size + X + x) * 4); }; each((b) => { if (px[b + 3]) { n++; for (let q = 0; q < 3; q++) sum[q] += px[b + q]; } }); if (n) each((b) => { if (!px[b + 3]) for (let q = 0; q < 3; q++) px[b + q] = sum[q] / n; });
+    });
+    return { size, px };
   }
   /** png: the sheet as a PNG file. Returns the parts of the .glb. */
   finish(png, name) {
@@ -2255,7 +2306,7 @@ function startWorker() {
   const getChunk = (cx, cz) => {
     const k = cx + ',' + cz; let p = cache.get(k);
     if (p) { cache.delete(k); cache.set(k, p); return p; }
-    cache.set(k, (p = reader.chunk(cx, cz))); p.catch(() => {});
+    cache.set(k, (p = reader.chunk(cx, cz))); p.catch(() => { if (cache.get(k) === p) cache.delete(k); });
     if (cache.size > LIMIT) cache.delete(cache.keys().next().value);
     return p;
   };
@@ -2716,14 +2767,15 @@ function startTools(A) {
 
   // ---- 3D models ----
   const saveModel = (kindOf) => task('Building the model', async (j) => {
-    const [lo, hi] = area(), clip = [...lo, ...hi], print = kindOf === 'stl', origin = [Math.floor((lo[0] + hi[0]) / 2), lo[1], Math.floor((lo[2] + hi[2]) / 2)], out = print ? new StlBuilder(origin) : new GlbBuilder(origin, A.layer), cx0 = lo[0] >> 4, cx1 = hi[0] >> 4, cz0 = lo[2] >> 4, cz1 = hi[2] >> 4, total = (cx1 - cx0 + 1) * (cz1 - cz0 + 1), max = print ? 5e6 : 4e6, list = []; let next = 0, done = 0;
+    const [lo, hi] = area(), clip = [...lo, ...hi], print = kindOf === 'stl', blend = kindOf === 'blender', origin = [Math.floor((lo[0] + hi[0]) / 2), lo[1], Math.floor((lo[2] + hi[2]) / 2)], out = print ? new StlBuilder(origin) : new GlbBuilder(origin, A.layer), cx0 = lo[0] >> 4, cx1 = hi[0] >> 4, cz0 = lo[2] >> 4, cz1 = hi[2] >> 4, total = (cx1 - cx0 + 1) * (cz1 - cz0 + 1), max = print ? 5e6 : 4e6, list = []; let next = 0, done = 0;
     for (let z = cz0; z <= cz1; z++) for (let x = cx0; x <= cx1; x++) list.push([x, z]); await A.indexAll(lo[0], lo[2], hi[0], hi[2]); const opts = { sliceY: 1e6, caves: true, clip, print };
     await Promise.all(Array.from({ length: workers.length * 2 }, async () => { while (next < list.length && !j.stop && out.quads < max) { const [cx, cz] = list[next++]; if (A.exists(cx, cz)) { const m = await call(ownerOf(cx, cz), { op: 'mesh', cx, cz, opts }).catch(() => null); if (m && !m.empty && (m.verts || m.tverts)) { want(m.want); out.add(cx, cz, m); } } j.at(++done / total); } }));
     if (j.stop) return; if (out.quads >= max) throw new Error('That area is too detailed for one file. Select a smaller one.'); if (!out.quads) throw new Error('There are no blocks in that area.'); const name = A.world.info.name || 'World'; let parts;
-    if (print) parts = out.finish(); else { const s = out.sheet(); if (s.size > 8192) throw new Error('That area uses too many textures for one file. Select a smaller one.'); const c = el('canvas', { width: s.size, height: s.size }); c.getContext('2d').putImageData(new ImageData(s.px, s.size, s.size), 0, 0); const b = await new Promise((r) => c.toBlob(r, 'image/png')); parts = out.finish(new Uint8Array(await b.arrayBuffer()), name); }
-    save(parts, print ? 'print.stl' : 'model.glb', print ? 'model/stl' : 'model/gltf-binary'); toast(`Saved to your Downloads folder, ${num(out.quads)} faces.`, true);
+    if (print) parts = out.finish(); else { const s = out.sheet(); if (s.size > 8192) throw new Error('That area uses too many textures for one file. Select a smaller one.'); const png = pngEncoder(s.size, s.size); await png.add(s.px); parts = out.finish(new Uint8Array(await new Blob(await png.finish()).arrayBuffer()), name); } // a canvas would lose the colour of see-through pixels
+    if (blend) { const file = new Blob(parts), step = 16 << 20; for (let at = 0; at < file.size; at += step) { await api('blender/' + (at ? 'more' : 'new'), await file.slice(at, at + step).arrayBuffer()); j.at(at / file.size, 'Handing it to Blender'); if (j.stop) return; } await api('blender/open'); return toast('Blender is starting with your model. Large areas can take a while to appear.', true); }
+    save(parts, print ? 'print.stl' : 'model.glb', print ? 'model/stl' : 'model/gltf-binary'); toast(print ? 'Saved to your Downloads folder. This format has no colours. For Blender, use 3D model instead.' : `Saved to your Downloads folder, ${num(out.quads)} faces. If Blender shows it in grey, press Z there and choose Material Preview.`, true);
   });
-  $('msGlb').onclick = () => saveModel('glb'); $('msStl').onclick = () => saveModel('stl');
+  $('msGlb').onclick = () => saveModel('glb'); $('msStl').onclick = () => saveModel('stl'); $('msBlend').onclick = () => saveModel('blender');
 
   // ---- comparing with another copy ----
   let cmp = null; const DIFF = [['1', 'Built', '#22b48c'], ['2', 'Destroyed', '#d93d58'], ['3', 'Replaced', '#cf8f14'], ['4', 'New land', '#4f97ea']], cmpOn = new Set(['1', '2', '3']), when = (t) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown date');
@@ -2769,6 +2821,76 @@ function startTools(A) {
     dim() { shown = null; if (ms.on) { ms.a = ms.b = ms.live = null; measureUI(); } R.boxes = []; if (cmp && cmp.d !== A.dim) clearCompare(); bmUI(); heatUI(); findUI(true); if (!$('t-world').hidden) worldTab(); compareUI(); },
     world() { settled = false; hits = []; only = null; if (job) job.stop = true; clearCompare(); measure(false); },
   };
+}
+
+// ---------- keys the user can change ----------
+// [what, label, key, a second key that works as long as it has no other job]
+const ACTIONS = [
+  ['forward', 'Forward', 'KeyW', 'ArrowUp'], ['back', 'Back', 'KeyS', 'ArrowDown'], ['left', 'Left', 'KeyA', 'ArrowLeft'], ['right', 'Right', 'KeyD', 'ArrowRight'], ['up', 'Up', 'KeyE', 'Space'], ['down', 'Down', 'KeyQ', 'KeyC'], ['fast', 'Faster', 'ShiftLeft'],
+  ['map', '3D or map', 'KeyM'], ['measure', 'Measure', 'KeyR'], ['bookmark', 'Bookmark this place', 'KeyB'], ['panel', 'Show or hide inspector', 'KeyI'], ['zoomin', 'Zoom in', 'Equal', 'NumpadAdd'], ['zoomout', 'Zoom out', 'Minus', 'NumpadSubtract'],
+];
+const MOVES = new Set(['forward', 'back', 'left', 'right', 'up', 'down', 'fast']);
+/** Keys the browser, Windows or the page itself needs. */
+const TAKEN_KEYS = /^(Escape|Tab|Enter|NumpadEnter|CapsLock|NumLock|ScrollLock|PrintScreen|Pause|ContextMenu|Control\w+|Alt\w+|Meta\w+|F\d+|)$/;
+const KEY_NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', ShiftLeft: 'Shift', Equal: '+', Minus: '−', NumpadAdd: 'Num +', NumpadSubtract: 'Num −', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .', Backspace: 'Backspace', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backquote: '`', Backslash: '\\', Comma: ',', Period: '.', Slash: '/', IntlBackslash: '<' };
+class KeyMap {
+  /** saved: { action: key } as from saved(). Anything that makes no sense is ignored. */
+  constructor(saved) { this.reset(); if (!saved || typeof saved !== 'object') return; const all = ACTIONS.map(([a]) => saved[a] || this.main.get(a)); if (all.every((k) => typeof k === 'string' && !TAKEN_KEYS.test(k)) && new Set(all).size === all.length) ACTIONS.forEach(([a], i) => this.main.set(a, all[i])); }
+  reset() { this.main = new Map(ACTIONS.map(([a, , k]) => [a, k])); }
+  /** Both Shift keys count as one. */
+  static of(code) { return code === 'ShiftRight' ? 'ShiftLeft' : code; }
+  action(code) { const k = KeyMap.of(code); for (const [a, m] of this.main) if (m === k) return a; const s = ACTIONS.find((a) => a[3] === k); return s ? s[0] : null; }
+  /** Gives an action a key. Another action that had it gets the old key instead, so none is left without one. Returns that action, or false when the key cannot be used. */
+  set(action, code) { const k = KeyMap.of(code), was = this.main.get(action); if (TAKEN_KEYS.test(k)) return false; const other = [...this.main].find(([a, m]) => m === k && a !== action); this.main.set(action, k); if (!other) return null; this.main.set(other[0], was); return other[0]; }
+  get changed() { return ACTIONS.some(([a, , k]) => this.main.get(a) !== k); }
+  saved() { return Object.fromEntries(ACTIONS.filter(([a, , k]) => this.main.get(a) !== k).map(([a]) => [a, this.main.get(a)])); }
+  /** What is printed on the key. layout: letters of the user's own keyboard, if the browser knows them. */
+  name(action, layout) { const k = this.main.get(action), print = /^(Key|Digit|Bracket|Semicolon|Quote|Backquote|Backslash|Comma|Period|Slash|Intl|Equal|Minus)/.test(k) && layout && layout.get(k); return print ? { '=': '+', '-': '−' }[print] || print.toUpperCase() : KEY_NAMES[k] || k.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '); }
+}
+
+// ---------- the Settings tab: keys, fly speed and updates ----------
+function startSettings(A) {
+  const { $, el, toast, inApp, api, store } = A, K = new KeyMap(store.get('mcwv-keys', null)); let layout = null, waiting = null;
+  const label = (a) => ACTIONS.find((x) => x[0] === a)[1], name = (a) => K.name(a, layout);
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => { layout = m; draw(); }, () => {});
+
+  // ---- keys ----
+  const buttons = new Map(ACTIONS.map(([a, t]) => { const b = el('button', { className: 'key', on: { click: () => listen(waiting === a ? null : a) } }); $(MOVES.has(a) ? 'keysMove' : 'keysDo').append(el('div', { className: 'bind' }, el('span', { textContent: t }), b)); return [a, b]; }));
+  function draw() {
+    for (const [a, b] of buttons) { b.textContent = waiting === a ? 'Press a key' : name(a); b.setAttribute('aria-label', waiting === a ? `Press the new key for ${label(a)}` : `${label(a)}: ${name(a)}. Change`); b.classList.toggle('on', waiting === a); }
+    for (const b of document.querySelectorAll('[data-act]')) b.dataset.key = name(b.dataset.act); $('keysReset').hidden = !K.changed; A.keysChanged();
+  }
+  function listen(a) { waiting = a; draw(); }
+  const say = (t) => { $('keysMsg').textContent = t || 'Click a key to change it. The arrow keys, Space and C also work for flying unless you give them another job.'; };
+  addEventListener('keydown', (e) => {
+    if (!waiting) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') { say(); return listen(null); } const a = waiting, other = K.set(a, e.code);
+    if (other === false) return say('That key is needed by Windows or the viewer itself. Press another one, or Esc to cancel.'); store.set('mcwv-keys', K.saved()); listen(null); say(other ? `${label(a)} is now ${name(a)}. ${label(other)} used that key, so it moved to ${name(other)}.` : `${label(a)} is now ${name(a)}.`);
+  }, true);
+  addEventListener('pointerdown', (e) => { if (waiting && !e.target.closest('.key')) listen(null); }, true);
+  addEventListener('blur', () => { if (waiting) listen(null); });
+  $('keysReset').onclick = () => { K.reset(); store.set('mcwv-keys', K.saved()); say('All keys are back to how they were.'); listen(null); };
+
+  // ---- fly speed: the slider gives fine steps when slow and large ones when fast ----
+  const NORMAL = 22, toSpeed = (v) => 4 * 75 ** (v / 100), toSlider = (s) => Math.round((Math.log(s / 4) / Math.log(75)) * 100); let speed = store.get('mcwv-speed', NORMAL); if (!(speed >= 4 && speed <= 300)) speed = NORMAL;
+  const speedUI = () => { $('speed').value = toSlider(speed); $('oSpeed').textContent = `${Math.round(speed)} blocks/s`; $('speed').style.setProperty('--p', $('speed').value + '%'); };
+  $('speed').oninput = (e) => { speed = toSlider(NORMAL) === +e.target.value ? NORMAL : toSpeed(+e.target.value); store.set('mcwv-speed', speed); speedUI(); };
+
+  // ---- updates, in the Windows app only ----
+  let found = null, auto = store.get('mcwv-updates', true) !== false, version = '';
+  const status = (t) => { $('upMsg').textContent = (version ? `You have version ${version}. ` : '') + (t || ''); };
+  const plain = (t) => t.replace(/\r/g, '').replace(/^#+ */gm, '').replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/^\s*[*-] +/gm, '• ').trim();
+  function offer() { $('upTitle').textContent = `Version ${found.version} is available`; $('upText').textContent = `You have ${version}. Updating downloads ${(found.size / 1048576).toFixed(1)} MB and restarts the app. Your worlds and settings stay as they are.`; $('upNotes').textContent = plain(found.notes || ''); $('upMore').hidden = !found.notes; $('update').hidden = false; }
+  async function check(byHand) {
+    if (byHand) { $('upCheck').disabled = true; status('Looking for a newer one…'); }
+    try { const r = await api('update'); found = r.version ? r : null; status(found ? `Version ${found.version} is available.` : 'It is the newest one.'); if (found && (byHand || store.get('mcwv-skip', '') !== found.version)) offer(); } catch (e) { status(byHand ? e.message : ''); } finally { $('upCheck').disabled = false; }
+  }
+  $('upNot').onclick = () => { $('update').hidden = true; }; $('upSkip').onclick = () => { store.set('mcwv-skip', found.version); $('update').hidden = true; status(`Version ${found.version} is skipped.`); };
+  $('upGo').onclick = async () => { for (const b of ['upGo', 'upNot', 'upSkip']) $(b).disabled = true; $('upText').textContent = 'Downloading. The app restarts by itself in a moment.'; try { await api('update/install'); } catch (e) { $('upText').textContent = e.message; for (const b of ['upGo', 'upNot', 'upSkip']) $(b).disabled = false; } };
+  $('upCheck').onclick = () => check(true); $('upAuto').checked = auto; $('upAuto').onchange = (e) => { auto = e.target.checked; store.set('mcwv-updates', auto); };
+  if (inApp) api('about').then((r) => { version = r.version; $('updates').hidden = false; $('msBlend').hidden = !r.blender; status(); if (auto) check(false); }).catch(() => {});
+
+  say(); speedUI(); setTimeout(draw);
+  return { K, name, get speed() { return speed; }, get waiting() { return waiting; } };
 }
 
 // ---------- application ----------
@@ -2831,7 +2953,7 @@ function startApp() {
       const ex = exists(cx, cz); if (!ex) { if (ex === undefined) left++; continue; } left++; if (!c) wait.push([cx, cz]);
       const w = ownerOf(cx, cz); if (w.busy >= 4) continue;
       if (!c) chunks.set(k, (c = { cx, cz })); c.busy = true; const g = gen, ep = epoch;
-      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
+      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
     }
     pending = left; plates = wait;
   }
@@ -2851,10 +2973,14 @@ function startApp() {
   }
 
   // ---- controls ----
-  const keys = new Set(); let speed = 22, last = performance.now(), drag = null;
-  const typing = (e) => /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-  addEventListener('keydown', (e) => { if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'KeyM') return setView(view === '3d' ? 'map' : '3d'); if (k === 'KeyI') return drawer(!open); if (k === 'Equal' || k === 'NumpadAdd') return zoomBy(1); if (k === 'Minus' || k === 'NumpadSubtract') return zoomBy(-1); if (k === 'KeyR') return T.measure(!T.ms.on); if (k === 'KeyB') { drawer(true); tabs('places'); return setTimeout(() => $('bmIn').focus()); } if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); if (/^(Key[WASDEQC]|Space|Arrow\w+|Shift\w+)$/.test(k)) { if (k === 'Space' && e.target.tagName === 'BUTTON') return; if (k.startsWith('Arrow') && e.target.type === 'range') return; keys.add(k); e.preventDefault(); touch(); } });
-  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  const keys = new Set(), held = (a) => { for (const k of keys) if (P.K.action(k) === a) return 1; return 0; }; let last = performance.now(), drag = null;
+  const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1) };
+  addEventListener('keydown', (e) => {
+    if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); const a = P.K.action(k); if (!a) return;
+    if (/^(Space|Enter)$/.test(k) && e.target.tagName === 'BUTTON') return; if (/^(Arrow|Home|End|Page)/.test(k) && e.target.type === 'range') return; if (MOVES.has(a)) { keys.add(KeyMap.of(k)); e.preventDefault(); return touch(); } if (e.repeat && !a.startsWith('zoom')) return; e.preventDefault(); DO[a]();
+  });
+  addEventListener('keyup', (e) => keys.delete(KeyMap.of(e.code))); addEventListener('blur', () => keys.clear());
   const gl = $('gl'), dpr = () => Math.min(2, devicePixelRatio || 1), ptrs = new Map();
   gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, b: e.button }; gl.classList.add('drag'); if (document.activeElement) document.activeElement.blur(); });
   gl.addEventListener('pointermove', (e) => {
@@ -2865,11 +2991,12 @@ function startApp() {
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); if (world) fly(-Math.sign(e.deltaY) * Math.min(60, Math.abs(e.deltaY)) * 0.14 * (e.shiftKey ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
   function move(dt) {
-    if (!keys.size) return; const has = (...k) => k.some((q) => keys.has(q)), v = speed * dt * (has('ShiftLeft', 'ShiftRight') ? 4 : 1), f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), u = has('KeyE', 'Space') - has('KeyQ', 'KeyC');
+    if (!keys.size || !world) return; const v = P.speed * dt * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
+    if (view === 'map') { if (f || r) { const k = (v * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); cam.x += (-s * f - c * r) * v; cam.z += (c * f - s * r) * v; cam.y += u * v; if (f || r || u) touch();
   }
 
@@ -2885,7 +3012,7 @@ function startApp() {
     requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
     if (due) { due = false; schedule(); }
     const cover = world && open && !smallScreen() ? $('panel').offsetWidth + 12 : 0; if (inset !== cover) { inset = still() || Math.abs(cover - inset) < 1 ? cover : inset + (cover - inset) * Math.min(1, dt * 18); touch(); mapMoved(); }
-    if (view === 'map') return drawMap();
+    if (view === 'map') { move(dt); return drawMap(); }
     if (!dim) return; if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
     move(dt); const pose = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].join(); if (pose !== seen) { seen = pose; movedAt = now; cur.stale = true; }
     const moving = drag || now - movedAt < 250 || (R.soft && pending > 0), full = R.soft ? Math.min(1, dpr()) : dpr(), px = moving ? full * quality : full, w = Math.max(1, Math.round(vw() * px)), h = Math.max(1, Math.round(innerHeight * px)); if (gl.width !== w || gl.height !== h) { gl.width = w; gl.height = h; touch(); }
@@ -2921,10 +3048,15 @@ function startApp() {
     text('chCam', `${big(cam.x)} ${big(cam.y)} ${big(cam.z)}, ${COMP[Math.round(t * 8) % 8]}`);
   }
   const zoomBy = (d) => (view === 'map' ? zoomAt(d > 0 ? 1.5 : 1 / 1.5, midX(), innerHeight / 2) : fly(d * 14)); $('zin').onclick = () => zoomBy(1); $('zout').onclick = () => zoomBy(-1);
-  function hudBusy() { if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : T.loading ? 'Loading mod textures' : ''); $('busy').className = t ? 'on' : ''; text('busy', t || (meshErrors && view === '3d' ? `${meshErrors} damaged chunk${meshErrors > 1 ? 's' : ''} skipped` : '')); }
+  function hudBusy() {
+    if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : T.loading ? 'Loading mod textures' : ''), bad = t ? [] : view === 'map' ? [...tiles.values()].flatMap((q) => (q.bad || []).flatMap((l) => l || [])) : [...chunks.values()].filter((c) => c.err).map((c) => c.err);
+    $('busy').className = t ? 'on' : ''; text('busy', t || (bad.length ? `${big(bad.length)} chunk${bad.length > 1 ? 's' : ''} could not be read` : '')); if (bad.length) $('busy').dataset.tip = `They are damaged or still being saved by the game: ${bad[0]}`; else delete $('busy').dataset.tip;
+  }
   let opening = '';
-  const KEYS = { '3d': [['W A S D', 'Fly'], ['E  Q', 'Up and down'], ['Shift', 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to the map'], ['I', 'Show or hide inspector']], map: [['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to 3D'], ['I', 'Show or hide inspector']] };
-  function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...k.split(/ +/).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
+  // [keys the user can change] or a fixed text, and what it does
+  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
+  function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...(Array.isArray(k) ? k.map((q) => P.name(q)) : [k]).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
+  $('helpEdit').onclick = () => { drawer(true); tabs('view'); $('keysTop').scrollIntoView({ block: 'start' }); };
   $('helpBtn').onclick = () => { helpUI($('help').hidden); }; $('helpClose').onclick = () => { helpUI(false); try { localStorage.setItem('mcwv-help', 'seen'); } catch (e) {} };
 
   // ---- inspector ----
@@ -2966,7 +3098,7 @@ function startApp() {
       const w = ownerOf(cx, cz); if (w.busy >= 2) continue; if (dim.kind === 'region') { const r = regionIdx.get(t.x + ',' + t.z); if (!r.bits) { loadIndex(t.x + ',' + t.z, r); continue; } let any = 0; for (let a = 0; a < CELL; a++) for (let b = 0; b < CELL; b++) any |= r.bits[((cx + a) & 31) + ((cz + b) & 31) * 32]; if (!any) { t.st[j] = 2; mapLeft--; continue; } }
       t.st[j] = 1; const g = mapGen, ep = epoch;
       call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((m) => {
-        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
+        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
         const X = (j & 3) * 128, Z = (j >> 2) * 128; t.c.putImageData(new ImageData(px, 128, 128), X, Z); t.m.clearRect(X / 8, Z / 8, 16, 16); t.m.drawImage(t.cv, X, Z, 128, 128, X / 8, Z / 8, 16, 16); mapDirty = true;
       }, () => { if (g === mapGen && ep === epoch) t.st[j] = 2; }).finally(() => { mapTodo = true; });
     }
@@ -3184,7 +3316,7 @@ function startApp() {
 
   // ---- everything in tools.js ----
   const A = {
-    $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p) => api(p), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
+    $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p, body) => api(p, body), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
     refresh: () => { if ($('stats').open && shows === 'inv' && openPlayer.now) openPlayer(openPlayer.now, 'inv'); T.findUI(true); }, drawing: () => (view === 'map' ? mapLeft : pending) > 0, redraw: () => { mapDirty = true; }, surveyAll: () => surveyWorld(world, true), setBase: (b, n) => { base = b; if (n !== undefined) note = n; }, layer: (l) => (l < PATTERNS.length ? { size: 16, px: R.proc[l] } : { size: look.size, px: look.list[l - PATTERNS.length] }),
     indexAll: async (x0, z0, x1, z1) => { if (dim.kind === 'region') await Promise.all([...regionIdx].filter(([, r]) => !r.bits && r.x * 512 <= x1 && r.x * 512 + 511 >= x0 && r.z * 512 <= z1 && r.z * 512 + 511 >= z0).map(([k, r]) => loadIndex(k, r))); },
     get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; },
@@ -3195,7 +3327,7 @@ function startApp() {
   const status = (m, err) => { $('startMsg').textContent = m; $('startMsg').className = err ? 'err' : m.endsWith('…') ? 'on' : ''; if (!world) return; opening = !err && m.endsWith('…') ? m : ''; hudBusy(); if (m && !opening && $('start').hidden) toast(m, !err); };
   function fromFiles(list) { return [...list].map((f) => ({ path: cleanPath(f.fullPath || f.webkitRelativePath || f.name), size: f.size, file: f })); }
   // ---- the desktop app: it lists worlds and reads files, and everything else works as in a browser ----
-  const inApp = A.inApp, api = async (p) => { const r = await fetch('/api/' + p); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
+  const inApp = A.inApp, api = async (p, body) => { const r = await fetch('/api/' + p, body ? { method: 'POST', body } : undefined); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
   const diskEntries = (l) => l.entries.map(([path, size]) => ({ path, size, file: { url: `${location.origin}/api/file/${l.key}/${path.split('/').map(encodeURIComponent).join('/')}`, at: 0, size } }));
   let search = {}, showHidden = false, polling = false; const levels = new Map(); // level.dat facts by world and save time
   const fact = (w) => levels.get(w.id + w.modified) || {}, title = (w) => fact(w).title || w.name, pins = new Set(T.store.get('mcwv-pins', [])), unfolded = new Set(), groupKey = (w) => (w && fact(w).seed ? fact(w).seed + '|' + title(w) : null);
@@ -3366,9 +3498,10 @@ function startApp() {
     status('Listing files…'); const out = [], walk = async (n, pre) => { if (n.isFile) { const f = await new Promise((a, b) => n.file(a, b)).catch(() => null); if (f) out.push({ path: pre + n.name, size: f.size, file: f }); } else { const r = n.createReader(); for (;;) { const b = await new Promise((x, y) => r.readEntries(x, y)); if (!b.length) break; await Promise.all(b.map((c) => walk(c, pre + n.name + '/'))); } } }; for (const i of items) await walk(i, ''); openEntries(out);
   });
 
+  A.store = T.store; A.keysChanged = () => helpUI(); const P = startSettings(A);
   syncUI(); select(null); requestAnimationFrame(frame);
   idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false).then(() => T.textures(world, openId)); } }).catch(() => {});
-  window.__viewer = { T, A, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
+  window.__viewer = { T, A, P, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
 }
 
 if (typeof document !== 'undefined') startApp();

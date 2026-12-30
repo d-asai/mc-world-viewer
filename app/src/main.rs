@@ -1,9 +1,12 @@
 //! MC World Viewer as a Windows app: a window showing the bundled page, plus the few things a page cannot do itself
-//! (find worlds, read them from disk, ask Mojang for names). Nothing listens on the network and world files are never written.
+//! (find worlds, read them from disk, ask Mojang for names and GitHub for a newer version, start Blender). Nothing listens on the network and world files are never written.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod blender;
+mod net;
 mod players;
 mod search;
 mod textures;
+mod update;
 mod worlds;
 
 use percent_encoding::percent_decode_str;
@@ -11,7 +14,7 @@ use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    io::{Read, Seek, SeekFrom},
+    io::{Read, Seek, SeekFrom, Write},
     path::PathBuf,
     sync::{atomic::Ordering::Relaxed, mpsc, Arc, Mutex},
     thread,
@@ -19,7 +22,7 @@ use std::{
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
+    event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy},
     platform::windows::{IconExtWindows, WindowExtWindows},
     window::{Icon, Theme, WindowBuilder},
 };
@@ -61,6 +64,11 @@ struct State {
     /// Files the page may read, by listing number and path. Nothing outside these can be requested.
     open: HashMap<String, HashMap<String, PathBuf>>,
     players: HashMap<String, Value>,
+    /// The model being handed to Blender, and how many there were.
+    model: Option<PathBuf>,
+    models: usize,
+    /// The update the user was shown.
+    update: Option<update::Release>,
 }
 
 struct App {
@@ -68,6 +76,8 @@ struct App {
     window: isize,
     state: Mutex<State>,
     search: search::Progress,
+    /// Closes the window.
+    close: Mutex<EventLoopProxy<()>>,
 }
 
 fn reply(status: u16, kind: &str, body: Vec<u8>) -> Reply {
@@ -81,12 +91,12 @@ fn fail(status: u16, why: &str) -> Reply {
 }
 
 impl App {
-    fn load(data: PathBuf, window: isize) -> Self {
+    fn load(data: PathBuf, window: isize, close: EventLoopProxy<()>) -> Self {
         let saved: Value = fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let texts = |k: &str| saved[k].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect::<Vec<_>>();
         let paths = |k: &str| texts(k).into_iter().map(PathBuf::from).collect();
         let state = State { folders: paths("folders"), found: paths("found"), hidden: texts("hidden").into_iter().collect(), ..Default::default() };
-        App { data, window, state: Mutex::new(state), search: Default::default() }
+        App { data, window, state: Mutex::new(state), search: Default::default(), close: Mutex::new(close) }
     }
 
     fn save(&self, s: &State) {
@@ -220,7 +230,46 @@ impl App {
         ok(v)
     }
 
-    fn answer(&self, path: &str, query: &str) -> Reply {
+    /// Takes a model in pieces and then starts Blender with it.
+    fn blender(&self, step: &str, piece: &[u8]) -> Reply {
+        let mut s = self.state.lock().unwrap();
+        let done = match step {
+            "new" => {
+                s.models += 1;
+                blender::new_file(&self.data.join("blender"), s.models).and_then(|p| {
+                    fs::write(&p, piece)?;
+                    s.model = Some(p);
+                    Ok(())
+                })
+            }
+            "more" => s.model.as_ref().map_or(Err(std::io::ErrorKind::NotFound.into()), |p| fs::OpenOptions::new().append(true).open(p)?.write_all(piece)),
+            _ => s.model.take().map_or(Err(std::io::ErrorKind::NotFound.into()), |p| blender::open(&p)),
+        };
+        done.map_or_else(|e| fail(500, &format!("Blender could not be started: {e}")), |()| ok(json!({})))
+    }
+
+    fn look_for_update(&self) -> Reply {
+        match update::look() {
+            Ok(r) => {
+                let v = r.as_ref().map_or(json!({}), |r| json!({ "version": r.version, "notes": r.notes, "size": r.size }));
+                self.state.lock().unwrap().update = r;
+                ok(v)
+            }
+            Err(e) => fail(502, &e),
+        }
+    }
+
+    /// Installs the update the user was shown and said yes to.
+    fn update(&self) -> Reply {
+        let Some(r) = self.state.lock().unwrap().update.clone() else { return fail(404, "Look for updates first") };
+        if let Err(e) = update::install(&r) {
+            return fail(500, &e);
+        }
+        let _ = self.close.lock().unwrap().send_event(());
+        ok(json!({}))
+    }
+
+    fn answer(&self, path: &str, query: &str, body: &[u8]) -> Reply {
         if path == "/" {
             return reply(200, "text/html; charset=utf-8", PAGE.to_vec());
         }
@@ -228,6 +277,10 @@ impl App {
         match op {
             "worlds" => self.list(),
             "pick" => self.pick(),
+            "about" => ok(json!({ "version": update::CURRENT, "blender": blender::find().is_some() })),
+            "blender" => self.blender(rest, body),
+            "update" if rest == "install" => self.update(),
+            "update" => self.look_for_update(),
             "hide" => self.hide(rest, true),
             "show" => self.hide(rest, false),
             "file" => self.file(rest, query),
@@ -248,12 +301,13 @@ impl App {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let data = std::env::var_os("MCWV_DATA").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("MC World Viewer"))).ok_or("LOCALAPPDATA is not set")?;
     fs::create_dir_all(&data)?;
-    let events = EventLoop::new();
+    let events: EventLoop<()> = EventLoopBuilder::with_user_event().build();
     let window = WindowBuilder::new().with_title("MC World Viewer").with_theme(Some(Theme::Dark)).with_inner_size(LogicalSize::new(1400.0, 880.0)).with_min_inner_size(LogicalSize::new(420.0, 480.0)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events)?;
-    let app = Arc::new(App::load(data.clone(), window.hwnd() as isize));
+    let app = Arc::new(App::load(data.clone(), window.hwnd() as isize, events.create_proxy()));
 
     let searching = app.clone();
     thread::spawn(move || searching.search());
+    thread::spawn(update::tidy);
 
     // File reads share a few threads. Anything that waits for a person or the internet gets its own.
     let (send, jobs) = mpsc::channel::<(Request<Vec<u8>>, RequestAsyncResponder)>();
@@ -262,7 +316,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let (app, jobs) = (app.clone(), jobs.clone());
         thread::spawn(move || loop {
             let Ok((req, out)) = jobs.lock().unwrap().recv() else { return };
-            out.respond(app.answer(req.uri().path(), req.uri().query().unwrap_or("")));
+            out.respond(app.answer(req.uri().path(), req.uri().query().unwrap_or(""), req.body()));
         });
     }
     let mut context = WebContext::new(Some(data.join("webview")));
@@ -270,9 +324,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let _view = WebViewBuilder::new_with_web_context(&mut context)
         .with_asynchronous_custom_protocol("mcwv".into(), move |_, req, out| {
             let path = req.uri().path().to_string();
-            if path.starts_with("/api/pick") || path.starts_with("/api/player/") {
+            if ["/api/pick", "/api/player/", "/api/update"].iter().any(|p| path.starts_with(p)) {
                 let app = app.clone();
-                thread::spawn(move || out.respond(app.answer(&path, "")));
+                thread::spawn(move || out.respond(app.answer(&path, "", &[])));
             } else {
                 let _ = send.send((req, out));
             }
@@ -285,7 +339,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     events.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         let _keep = &window;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
+        if matches!(event, Event::UserEvent(()) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. }) {
             *flow = ControlFlow::Exit;
         }
     });

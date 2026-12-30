@@ -19,12 +19,12 @@
   <hr>
   <div class="seg" id="dims" role="group" aria-label="Dimension"></div>
   <hr>
-  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-key="M"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-key="M"><i data-ic="map"></i><span>Map</span></button></div>
+  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-act="map"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-act="map"><i data-ic="map"></i><span>Map</span></button></div>
   <hr>
-  <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-key="R"><i data-ic="ruler"></i></button>
+  <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-act="measure"><i data-ic="ruler"></i></button>
   <button id="shot" class="tool" aria-label="Save image" data-tip="Save image"><i data-ic="camera"></i></button>
   <button id="helpBtn" class="tool" aria-label="Controls" aria-expanded="false" aria-controls="help" data-tip="Controls"><i data-ic="keyboard"></i></button>
-  <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-key="I"><i data-ic="drawer"></i></button>
+  <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-act="panel"><i data-ic="drawer"></i></button>
 </header>
 
 <div id="worldMenu" class="glass" role="dialog" aria-label="Switch world" hidden>
@@ -33,7 +33,7 @@
 
 <aside id="panel" class="glass" hidden aria-label="Inspector">
   <nav id="tabs" aria-label="Sections">
-    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Search</button><button data-tab="view"><i data-ic="sliders"></i>View</button><button data-tab="world"><i data-ic="globe"></i>World</button>
+    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Search</button><button data-tab="view"><i data-ic="sliders"></i>Settings</button><button data-tab="world"><i data-ic="globe"></i>World</button>
   </nav>
   <div class="tab" id="t-inspect">
     <section>
@@ -109,6 +109,7 @@
   </div>
   <div class="tab" id="t-view" hidden>
     <section>
+      <h2>View</h2>
       <p id="slow" class="hint" hidden>This browser is not using your graphics card, so the view will be slow. In Chrome or Edge, open Settings, then System, turn on graphics acceleration and restart the browser.</p>
       <label class="row"><span>Distance</span><output id="oDist"></output><input type="range" id="dist" min="3" max="40" value="12"></label>
       <label class="row"><span>Time of day</span><output id="oTime"></output><input type="range" id="time" min="0" max="23900" step="100" value="6000"></label>
@@ -120,6 +121,21 @@
       <label class="layer" id="autoRow" hidden><i data-ic="image"></i><span>Find textures automatically</span><input type="checkbox" role="switch" id="autoOn"></label>
       <p id="packMsg" class="hint">Showing built-in colours. For the real look, load a client <code>.jar</code> (1.13 or newer) from your <code>versions</code> folder. Resource packs and mod jars can go on top.</p>
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
+    </section>
+    <section id="keysTop">
+      <h2>Flying</h2>
+      <label class="row"><span>Speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <div id="keysMove" class="binds"></div>
+      <h2>Other keys</h2>
+      <div id="keysDo" class="binds"></div>
+      <p id="keysMsg" class="hint" role="status"></p>
+      <button id="keysReset" class="btn quiet" hidden>Reset all keys</button>
+    </section>
+    <section id="updates" hidden>
+      <h2>Updates</h2>
+      <label class="layer"><i data-ic="download"></i><span>Look for updates when the app starts</span><input type="checkbox" role="switch" id="upAuto"></label>
+      <p id="upMsg" class="hint" role="status"></p>
+      <button id="upCheck" class="btn">Check now</button>
     </section>
   </div>
   <div class="tab" id="t-world" hidden>
@@ -146,19 +162,26 @@
   <div id="msBody" hidden>
     <dl class="data"><dt>Distance</dt><dd id="msDist"></dd><dt>Size X, Y, Z</dt><dd id="msSize"></dd><dt>Floor area</dt><dd id="msArea"></dd><dt>Volume</dt><dd id="msVol"></dd></dl>
     <div class="range"><label>From Y<input id="msLow" class="mono" inputmode="numeric" autocomplete="off"></label><label>To Y<input id="msHigh" class="mono" inputmode="numeric" autocomplete="off"></label></div>
-    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file without colours, 1 mm per block"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
+    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msBlend" class="btn" data-tip="Starts Blender with the model, its textures and daylight" hidden><i data-ic="cube"></i>Open in Blender</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file for 3D printers, 1 mm per block. It has no colours"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
   </div>
 </div>
 
 <div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
-<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl></div>
+<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change keys and speed</button></div>
+
+<section id="update" class="glass" role="region" aria-labelledby="upTitle" hidden>
+  <h2 id="upTitle"></h2>
+  <p id="upText" class="hint" role="status"></p>
+  <details id="upMore"><summary>What is new</summary><div id="upNotes"></div></details>
+  <div class="btns"><button id="upGo" class="btn main">Update now</button><button id="upNot" class="btn">Not now</button><button id="upSkip" class="btn quiet">Skip this version</button></div>
+</section>
 
 <footer id="pill" class="glass" hidden>
   <span id="pillIc"></span>
   <span class="xyz"><i>X</i><b id="px"></b><i>Y</i><b id="py"></b><i>Z</i><b id="pz"></b></span>
   <hr>
-  <button id="zout" class="tool small" aria-label="Zoom out" data-tip="Zoom out" data-key="−"><i data-ic="minus"></i></button><output id="zoom"></output><button id="zin" class="tool small" aria-label="Zoom in" data-tip="Zoom in" data-key="+"><i data-ic="plus"></i></button>
+  <button id="zout" class="tool small" aria-label="Zoom out" data-tip="Zoom out" data-act="zoomout"><i data-ic="minus"></i></button><output id="zoom"></output><button id="zin" class="tool small" aria-label="Zoom in" data-tip="Zoom in" data-act="zoomin"><i data-ic="plus"></i></button>
   <span id="busy" role="status"></span>
 </footer>
 

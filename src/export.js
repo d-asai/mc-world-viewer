@@ -21,21 +21,31 @@ function shrink(px, w, h, k) {
 class GlbBuilder {
   constructor(origin, texture) { this.o = origin; this.texture = texture; this.tiles = new Map(); this.sets = [0, 1].map(() => ({ pos: [], uv: [], quads: 0 })); }
   get quads() { return this.sets[0].quads + this.sets[1].quads; }
+  /** key: layer and colour, or several of them from bottom to top. */
+  tile(key) { let id = this.tiles.get(key); if (id === undefined) this.tiles.set(key, (id = this.tiles.size)); return id; }
   add(cx, cz, m) {
     [m.solid, m.trans].forEach((buf, k) => {
-      const n = buf ? buf.byteLength / STRIDE : 0; if (!n) return; const i16 = new Int16Array(buf), f32 = new Float32Array(buf), u32 = new Uint32Array(buf), u8 = new Uint8Array(buf), pos = new Float32Array(n * 3), uv = new Float32Array(n * 3), S = this.sets[k];
-      for (let i = 0; i < n; i++) {
-        const b = i * STRIDE, t = u32[(b >> 2) + 2], first = (i & ~3) * STRIDE; pos[i * 3] = cx * 16 + i16[b >> 1] / 256 - this.o[0]; pos[i * 3 + 1] = m.y0 + f32[(b >> 2) + 1] - this.o[1]; pos[i * 3 + 2] = cz * 16 + i16[(b >> 1) + 1] / 256 - this.o[2];
-        const g = u8[first + 18] & 1 ? 1.275 : 1, q = (v) => Math.min(31, Math.round((v * g) / 8.226)), key = (t & 4095) | (q(u8[first + 12]) << 12) | (q(u8[first + 13]) << 17) | (q(u8[first + 14]) << 22); let id = this.tiles.get(key); if (id === undefined) this.tiles.set(key, (id = this.tiles.size));
-        uv[i * 3] = ((t >>> 12) & 1023) / 512; uv[i * 3 + 1] = (t >>> 22) / 512; uv[i * 3 + 2] = id;
+      const n = buf ? buf.byteLength / STRIDE : 0; if (!n) return; const i16 = new Int16Array(buf), f32 = new Float32Array(buf), u32 = new Uint32Array(buf), u8 = new Uint8Array(buf), pos = new Float32Array(n * 3), uv = new Float32Array(n * 3), S = this.sets[k], seen = new Map(), q = (v) => Math.min(31, Math.round(v / 8.226)); let o = 0;
+      for (let i = 0; i < n; i += 4) {
+        const first = i * STRIDE, g = u8[first + 18] & 1 ? 1.275 : 1, key = (u32[(first >> 2) + 2] & 4095) | (q(u8[first + 12] * g) << 12) | (q(u8[first + 13] * g) << 17) | (q(u8[first + 14] * g) << 22), p = [], t = [];
+        for (let j = i; j < i + 4; j++) { const b = j * STRIDE, w = u32[(b >> 2) + 2]; p.push(cx * 16 + i16[b >> 1] / 256 - this.o[0], m.y0 + f32[(b >> 2) + 1] - this.o[1], cz * 16 + i16[(b >> 1) + 1] / 256 - this.o[2]); t.push(((w >>> 12) & 1023) / 512, (w >>> 22) / 512); }
+        // Some faces lie exactly on top of another, like the green edge on the side of grass. Other programs flicker or go black there, so both become one picture.
+        const place = p.join() + '|' + t.join(), under = seen.get(place); if (under && under.key.split('+').length < 4) { under.key += '+' + key; const id = this.tile(under.key); for (let j = 0; j < 4; j++) uv[(under.at + j) * 3 + 2] = id; continue; } seen.set(place, { key: String(key), at: o }); const id = this.tile(String(key));
+        for (let j = 0; j < 4; j++) { pos.set(p.slice(j * 3, j * 3 + 3), (o + j) * 3); uv.set([t[j * 2], t[j * 2 + 1], id], (o + j) * 3); } o += 4;
       }
-      S.pos.push(pos); S.uv.push(uv); S.quads += n / 4;
+      S.pos.push(pos.subarray(0, o * 3)); S.uv.push(uv.subarray(0, o * 3)); S.quads += o / 4;
     });
   }
-  /** The texture sheet: { size, px }. */
+  /** The texture sheet: { size, px }. See-through pixels get the average colour, since some programs show them or blend them into the edges. */
   sheet() {
-    const all = [...this.tiles.keys()], ts = Math.max(16, ...all.slice(0, 200).map((k) => this.texture(k & 4095).size)), cols = Math.max(1, Math.ceil(Math.sqrt(all.length))), size = cols * ts, px = new Uint8ClampedArray(size * size * 4); this.cols = cols; this.ts = ts; this.size = size;
-    all.forEach((k, i) => { const s = this.texture(k & 4095), c = [(k >>> 12) & 31, (k >>> 17) & 31, (k >>> 22) & 31].map((v) => v / 31), f = s.size / ts, X = (i % cols) * ts, Y = Math.floor(i / cols) * ts; for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) { const a = (((y * f) | 0) * s.size + ((x * f) | 0)) * 4, b = ((Y + y) * size + X + x) * 4; px[b] = s.px[a] * c[0]; px[b + 1] = s.px[a + 1] * c[1]; px[b + 2] = s.px[a + 2] * c[2]; px[b + 3] = s.px[a + 3]; } }); return { size, px };
+    const used = new Set([].concat(...this.sets.map((S) => S.uv.map((u) => { const l = new Set(); for (let i = 2; i < u.length; i += 12) l.add(u[i]); return [...l]; }))).flat()), all = [...this.tiles.keys()].filter((_, i) => used.has(i)), slot = new Map(all.map((k, i) => [this.tiles.get(k), i])), layers = (k) => k.split('+').map(Number); for (const S of this.sets) for (const u of S.uv) for (let i = 2; i < u.length; i += 3) u[i] = slot.get(u[i]);
+    const ts = Math.max(16, ...all.slice(0, 200).map((k) => this.texture(layers(k)[0] & 4095).size)), cols = Math.max(1, Math.ceil(Math.sqrt(all.length))), size = cols * ts, px = new Uint8ClampedArray(size * size * 4); this.cols = cols; this.ts = ts; this.size = size;
+    all.forEach((key, i) => {
+      const X = (i % cols) * ts, Y = Math.floor(i / cols) * ts; let sum = [0, 0, 0], n = 0;
+      for (const k of layers(key)) { const s = this.texture(k & 4095), c = [(k >>> 12) & 31, (k >>> 17) & 31, (k >>> 22) & 31].map((v) => v / 31), f = s.size / ts; for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) { const a = (((y * f) | 0) * s.size + ((x * f) | 0)) * 4, b = ((Y + y) * size + X + x) * 4, see = s.px[a + 3] / 255, had = px[b + 3] / 255, now = see + had * (1 - see); if (!see) continue; for (let q = 0; q < 3; q++) px[b + q] = (s.px[a + q] * c[q] * see + px[b + q] * had * (1 - see)) / now; px[b + 3] = now * 255; } }
+      const each = (fn) => { for (let y = 0; y < ts; y++) for (let x = 0; x < ts; x++) fn(((Y + y) * size + X + x) * 4); }; each((b) => { if (px[b + 3]) { n++; for (let q = 0; q < 3; q++) sum[q] += px[b + q]; } }); if (n) each((b) => { if (!px[b + 3]) for (let q = 0; q < 3; q++) px[b + q] = sum[q] / n; });
+    });
+    return { size, px };
   }
   /** png: the sheet as a PNG file. Returns the parts of the .glb. */
   finish(png, name) {

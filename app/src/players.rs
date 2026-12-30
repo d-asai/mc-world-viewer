@@ -1,18 +1,9 @@
 //! Turns a player ID into a name and skin by asking Mojang. The ID is the only thing sent.
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
-use std::time::Duration;
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
-
-/// Uses the encryption built into Windows.
-fn windows_tls() -> TlsConfig {
-    TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build()
-}
 
 fn get(url: &str) -> Result<(u16, Vec<u8>), u16> {
-    let mut r = ureq::get(url).config().timeout_global(Some(Duration::from_secs(8))).http_status_as_error(false).tls_config(windows_tls()).build().call().map_err(|_| 502u16)?;
-    let body = r.body_mut().read_to_vec().map_err(|_| 502u16)?;
-    Ok((r.status().as_u16(), body))
+    crate::net::get(url, 8, 4 << 20).map_err(|_| 502)
 }
 
 /// Ok holds the answer for the page, Err the HTTP status to pass on.

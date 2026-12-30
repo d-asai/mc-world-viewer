@@ -219,7 +219,7 @@ class Chunk {
 /** bare: leave out the lighting, for when only the blocks matter. */
 function decodeChunk(root, cx, cz, dim, bare) {
   const c = new Chunk(cx, cz), L = root.Level || root; c.noSky = dim.noSky; c.dataVersion = root.DataVersion;
-  c.status = L.status || L.Status; let hasSky = false;
+  c.status = L.status || L.Status; c.elsewhere = L.xPos !== undefined && L.zPos !== undefined && (L.xPos !== cx || L.zPos !== cz); let hasSky = false;
   c.be = L.block_entities || L.TileEntities || []; c.ents = Array.isArray(L.Entities) ? L.Entities.filter((e) => HANGING.test(e.id || '')) : [];
   const secs = L.sections || L.Sections;
   if (secs) {
@@ -329,15 +329,16 @@ class DimReader {
     if (!h) { const e = this.map.get(k); h = e ? readHead(e, 4096) : Promise.resolve(null); this.heads.set(k, h); }
     return h;
   }
-  async raw(cx, cz) {
+  /** now: { e, h } reads through another entry and header than the ones remembered. */
+  async raw(cx, cz, now) {
     const d = this.dim;
     if (d.kind === 'alpha') { const e = this.map.get(cx + ',' + cz); return e ? autoInflate(await readEntry(e)) : null; }
-    const k = (cx >> 5) + ',' + (cz >> 5), h = await this.head(k); if (!h) return null;
+    const k = (cx >> 5) + ',' + (cz >> 5), h = now ? now.h : await this.head(k), file = now ? now.e : this.map.get(k); if (!h) return null;
     const i = ((cx & 31) + (cz & 31) * 32) * 4, off = (h[i] << 16) | (h[i + 1] << 8) | h[i + 2], n = h[i + 3];
     if (!off || !n) return null;
-    let b = await readRange(this.map.get(k), off * 4096, n * 4096); if (b.length < 5) return null;
+    let b = await readRange(file, off * 4096, n * 4096); if (b.length < 5) throw new Error('The file ends before this chunk');
     const len = new DataView(b.buffer, b.byteOffset).getUint32(0); let type = b[4], data = b.subarray(5, 4 + len);
-    if (len > b.length - 4 && n === 255) data = (await readRange(this.map.get(k), off * 4096, len + 4)).subarray(5);
+    if (len > b.length - 4 && n === 255) data = (await readRange(file, off * 4096, len + 4)).subarray(5);
     if (type & 128 && type !== 255) { type &= 127; const e = this.mcc.get(cx + ',' + cz); if (!e) throw new Error('Missing external chunk file'); data = await readEntry(e); }
     if (type === 1) return gunzip(data);
     if (type === 2) return unzlib(data);
@@ -348,14 +349,23 @@ class DimReader {
   }
   /** Pictures hanging in a chunk: maps in frames, paintings, and tiles placed by server plugins. */
   async pictures(cx, cz, c) {
-    let list = c.ents || []; if (this.ent) try { const u = await this.ent.raw(cx, cz); if (u && u.length) list = list.concat(NBT.parse(u, SKIP_ENT).Entities || []); } catch (e) { /* damaged entity data does not stop the terrain */ }
+    let list = c.ents || []; if (this.ent) try { list = list.concat((await this.ent.settled(cx, cz, async (now) => { const u = await this.ent.raw(cx, cz, now), o = u && u.length ? NBT.parse(u, SKIP_ENT) : {}, p = o.Position; return { l: o.Entities || [], elsewhere: !!p && p.length === 2 && (p[0] !== cx || p[1] !== cz) }; })).l); } catch (e) { /* damaged entity data does not stop the terrain */ }
     return hangingPics(list).concat(this.placed.get(cx + ',' + cz) || []);
   }
   async chunk(cx, cz) {
     if (this.dim.kind === 'flat') return this.flat(cx, cz);
     if (this.dim.kind === 'demo') return demoChunk(cx, cz, this.dim);
-    const u8 = await this.raw(cx, cz); if (!u8 || !u8.length) return null;
-    const c = decodeChunk(NBT.parse(u8, SKIP_TAGS), cx, cz, this.dim); c.bytes = u8.length; return c;
+    return this.settled(cx, cz, async (now) => { const u8 = await this.raw(cx, cz, now); if (!u8 || !u8.length) return null; const c = decodeChunk(NBT.parse(u8, SKIP_TAGS), cx, cz, this.dim); c.bytes = u8.length; return c; });
+  }
+  /** The game may be saving this world, which moves chunks to other places in the file. When what was read does not make sense, looks up where it is now. */
+  async settled(cx, cz, read) {
+    const k = (cx >> 5) + ',' + (cz >> 5), e = this.dim.kind === 'region' && this.map.get(k); if (!e || e.z || !e.file.url) return read();
+    let c = null, err = null; try { c = await read(); if (!c || !c.elsewhere) return c; } catch (x) { err = x; }
+    for (let i = 0, was = ''; i < 5; i++) {
+      const now = { e: { ...e, file: freshFile(e.file) }, h: null }; now.h = await readRange(now.e, 0, 4096); const at = ((cx & 31) + (cz & 31) * 32) * 4, place = now.h.subarray(at, at + 4).join(); if (place === was) break; was = place;
+      this.heads.set(k, Promise.resolve(now.h)); this.map.set(k, { ...e, file: { ...e.file, size: Number.MAX_SAFE_INTEGER } }); err = null; try { c = await read(now); if (!c || !c.elsewhere) return c; } catch (x) { err = x; }
+    }
+    if (err) throw err; return c; // damaged, or a region file that was moved by hand
   }
   flat(cx, cz) {
     const d = this.dim, { w, h, l } = d; if (cx < 0 || cz < 0 || cx * 16 >= w || cz * 16 >= l) return null;

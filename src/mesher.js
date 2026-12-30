@@ -198,11 +198,11 @@ function columnTop(c, x, z, sliceY, nether) {
 }
 /** Top-down image of n x n chunks. Missing chunks stay transparent. */
 async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
-  const W = n * 16, px = new Uint8ClampedArray(W * W * 4), want = new Set(); let any = false;
+  const W = n * 16, px = new Uint8ClampedArray(W * W * 4), want = new Set(), bad = []; let any = false;
   for (let i = 0; i < n; i++) {
     const h = new Int16Array(16).fill(-9999), first = await getChunk(cx0 + i, cz0 - 1).catch(() => null); if (first) for (let x = 0; x < 16; x++) { const t = columnTop(first, x, 15, sliceY, dim.nether); if (t) h[x] = t.y; }
     for (let j = 0; j < n; j++) {
-      const c = await getChunk(cx0 + i, cz0 + j).catch(() => null); if (!c) { h.fill(-9999); continue; }
+      const c = await getChunk(cx0 + i, cz0 + j).catch((e) => { bad.push(String((e && e.message) || e)); return null; }); if (!c) { h.fill(-9999); continue; }
       for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
         const t = columnTop(c, x, z, sliceY, dim.nether); if (!t) { h[x] = -9999; continue; }
         any = true; const bc = biomeColors(c.biome(x, t.y, z)); let [rgb, tint, more] = mapColor(t.floorId || t.id); if (more) want.add(more); if (tint) rgb = tint > 3 ? mul(rgb, tint & 0xffffff) : mul(rgb, bc[tint]);
@@ -213,7 +213,7 @@ async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
       }
     }
   }
-  return any ? { px, want: want.size ? [...want] : null } : null;
+  return any || bad.length ? { px, want: want.size ? [...want] : null, bad: bad.length ? bad : null } : null;
 }
 
 /** BigInt / typed-array free copy of NBT for the UI. */
