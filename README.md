@@ -1,10 +1,25 @@
 # MC World Viewer
 
-Explore Minecraft Java Edition worlds in 3D or on a map: pictures, signs, waypoints and player statistics included. World files are only ever read, and never leave the computer.
+Explore Minecraft Java Edition worlds in 3D or on a map, without starting the game. Open a save, a server world or a backup, from the first versions to the newest, with or without mods. World files are only ever read, and never leave your computer.
+
+![An island shown in 3D in MC World Viewer](docs/island.jpg)
+
+- **Old and new versions:** worlds from pre-Classic to 26.4, including modpacks.
+- **Finds your worlds:** the Windows app searches your drives for saves, servers and backups by itself.
+- **Real textures:** uses the Minecraft and mod files you already have.
+- **Search everything:** items in chests, blocks, mobs, structures, Nether portals and player inventories.
+- **See the history:** compare a world with its backup, or colour the map by where players spent their time.
+- **Take it with you:** save the map as an image, or a build as a 3D model for Blender or 3D printing.
+
+| Measure a build and export it | Search and see the results on the map |
+|---|---|
+| ![A cottage selected with the measuring tool](docs/measure.jpg) | ![Flowers found by the block search, marked on the map](docs/search.jpg) |
+
+The pictures show the sample island that comes with the viewer, in its built-in colours.
 
 ## Use it
 
-**Windows app:** download `MC-World-Viewer.exe` from Releases and open it. It searches your hard drives and SSDs for Java Edition worlds each time it starts, including servers, modpacks and backups, and remembers what it found. "Hide" leaves a world out of the list without deleting it. "Add a folder" covers places the search skips: network drives, USB sticks, the temp folder and very old saves without a compressed `level.dat`. The app is not signed, so Windows may show an "unknown publisher" warning. It needs WebView2, which comes with Windows 11. Settings are kept in `%LOCALAPPDATA%\MC World Viewer`.
+**Windows app:** download `MC-World-Viewer.exe` from [Releases](https://github.com/d-asai/mc-world-viewer/releases/latest) and open it. It searches your hard drives and SSDs for Java Edition worlds each time it starts, including servers, modpacks and backups, and remembers what it found. "Hide" leaves a world out of the list without deleting it. "Add a folder" covers places the search skips: network drives, USB sticks, the temp folder and very old saves without a compressed `level.dat`. The app is not signed, so Windows may show an "unknown publisher" warning. It needs WebView2, which comes with Windows 11. Settings are kept in `%LOCALAPPDATA%\MC World Viewer`.
 
 **In a browser:** open `MC World Viewer.html` in Chrome, Edge or Firefox. There is nothing to install.
 
@@ -32,3 +47,9 @@ Explore Minecraft Java Edition worlds in 3D or on a map: pictures, signs, waypoi
 The app in `app/` is a small Rust program that shows the same page in a window and reads the files for it. To build it, run `node build.js`, then `cargo build --release` in `app/`; the result is `app/target/release/mc-world-viewer.exe`. `cargo test` checks how worlds are found.
 
 `fonts/` holds the Inter and JetBrains Mono fonts (SIL Open Font License, see `fonts/OFL.txt`), trimmed with `node tools/font.js`. `src/` holds the source and `node build.js` bundles it into the single page. `node test/signs.test.js` checks sign text, `node test/extras.test.js` checks pictures, waypoints and statistics, and `node test/tools.test.js` checks search, comparing and exports. `node test/formats.test.js` encodes a known terrain in each save format and checks every one decodes back to it. `tools/gen_data.py` regenerates `src/data.js` (average colours, default states, biome tints) from a client jar.
+
+## License
+
+The code is under the [MIT License](LICENSE). The Inter and JetBrains Mono fonts in `fonts/` are under the SIL Open Font License, see [`fonts/OFL.txt`](fonts/OFL.txt).
+
+This is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.

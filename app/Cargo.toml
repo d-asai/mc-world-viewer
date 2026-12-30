@@ -3,6 +3,7 @@ name = "mc-world-viewer"
 version = "1.2.0"
 edition = "2021"
 description = "Interactive 3D and map viewer for Minecraft Java Edition worlds"
+license = "MIT"
 publish = false
 
 [dependencies]
