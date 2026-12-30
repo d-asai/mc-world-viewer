@@ -1,0 +1,101 @@
+"""Regenerates src/data.js from a Minecraft client jar + a `--reports` blocks.json.
+Only derived facts are written (average colours, default states, biome tints) - no game assets.
+usage: python gen_data.py client.jar blocks.json src/data.js"""
+import sys, json, zipfile, io, re
+from collections import Counter, defaultdict
+from PIL import Image
+jar, report, out = sys.argv[1:4]
+Z = zipfile.ZipFile(jar); names = set(Z.namelist()); A = 'assets/minecraft/'
+def J(p): return json.loads(Z.read(p))
+strip = lambda s: s.split(':')[-1]
+cache = {}
+def tex(n):
+    if isinstance(n, dict): n = n.get('sprite')
+    n = strip(n)
+    if n in cache: return cache[n]
+    p = A + 'textures/' + n + '.png'; r = None
+    if p in names:
+        im = Image.open(io.BytesIO(Z.read(p))).convert('RGBA'); w = im.width
+        px = list(im.crop((0, 0, w, min(w, im.height))).getdata()); a = sum(q[3] for q in px)
+        if a: r = tuple((sum((q[i] ** 2.2) * q[3] for q in px) / a) ** (1 / 2.2) for i in range(3))
+    cache[n] = r; return r
+def model(n):
+    t, el, seen = {}, None, 0
+    while n and seen < 20:
+        seen += 1; p = A + 'models/' + strip(n) + '.json'
+        if p not in names: break
+        m = J(p); t = {**m.get('textures', {}), **t}
+        if el is None: el = m.get('elements')
+        n = m.get('parent')
+    return t, el or []
+def res(t, r):
+    for _ in range(10):
+        if isinstance(r, dict): r = r.get('sprite')
+        if r is None: return None
+        if r.startswith('#'): r = t.get(r[1:])
+        elif r in t: r = t[r]
+        else: return r
+rep = json.load(open(report)); reports = {strip(k): v for k, v in rep.items()}
+defaults = {k: next(s for s in v['states'] if s.get('default')).get('properties', {}) for k, v in reports.items()}
+glob = defaultdict(Counter)
+for k, d in defaults.items():
+    for p, v in d.items(): glob[p][v] += 1
+G = {p: c.most_common(1)[0][0] for p, c in glob.items()}
+EX = {k: {p: v for p, v in d.items() if G[p] != v} for k, d in defaults.items()}; EX = {k: v for k, v in EX.items() if v}
+hx = lambda c: '%02x%02x%02x' % tuple(min(255, max(0, round(v))) for v in c)
+cols, tinted = {}, []
+for p in sorted(names):
+    m = re.match(A + r'blockstates/(\w+)\.json$', p)
+    if not m: continue
+    b = m[1]; s = J(p); mods = []
+    if 'variants' in s:
+        best = None
+        for key, v in s['variants'].items():
+            kv = dict(x.split('=') for x in key.split(',') if '=' in x)
+            sc = sum((defaults.get(b, {}).get(a) or G.get(a)) == c for a, c in kv.items()) - len(kv)
+            if best is None or sc > best[0]: best = (sc, v)
+        mods = [best[1]]
+    else: mods = [x['apply'] for x in s['multipart']]
+    face = defaultdict(list); part = None; tint = False
+    for v in mods:
+        v = v[0] if isinstance(v, list) else v
+        t, el = model(v['model'])
+        pt = res(t, t.get('particle')); part = part or (pt and tex(pt))
+        rx = v.get('x', 0)
+        for e in el:
+            for d, f in e.get('faces', {}).items():
+                c = tex(res(t, f['texture']) or '')
+                if not c: continue
+                if 'tintindex' in f: tint = True
+                if rx in (90, 270): d = {'up': 'side', 'down': 'side'}.get(d, d)
+                a, z = e['from'], e['to']; ar = {'up': (0, 2), 'down': (0, 2), 'north': (0, 1), 'south': (0, 1)}.get(d, (2, 1))
+                w = max(.01, abs(z[ar[0]] - a[ar[0]]) * abs(z[ar[1]] - a[ar[1]]))
+                face['t' if d == 'up' else 'b' if d == 'down' else 's'].append((w, c))
+    def avg(l):
+        n = sum(w for w, _ in l); return tuple((sum(w * c[i] ** 2.2 for w, c in l) / n) ** (1 / 2.2) for i in range(3))
+    g = {k: avg(v) for k, v in face.items()}; anyc = g.get('s') or g.get('t') or g.get('b') or part
+    if not anyc: continue
+    T, S_, B = (hx(g.get(k) or anyc) for k in 'tsb')
+    cols[b] = T if T == S_ == B else T + S_ + B
+    if tint: tinted.append(b)
+gm = Image.open(io.BytesIO(Z.read(A + 'textures/colormap/grass.png'))).convert('RGB'); fm = Image.open(io.BytesIO(Z.read(A + 'textures/colormap/foliage.png'))).convert('RGB')
+def cv(v): return v if isinstance(v, int) else int(v.lstrip('#'), 16)
+bio = {}
+for p in sorted(names):
+    m = re.match(r'data/minecraft/worldgen/biome/(\w+)\.json$', p)
+    if not m: continue
+    j = J(p); e = j.get('effects', {}); t = min(1, max(0, j['temperature'])); r = min(1, max(0, j['downfall'])) * t
+    x, y = int((1 - t) * 255), int((1 - r) * 255)
+    gr = cv(e['grass_color']) if 'grass_color' in e else int(hx(gm.getpixel((x, y))), 16)
+    fo = cv(e['foliage_color']) if 'foliage_color' in e else int(hx(fm.getpixel((x, y))), 16)
+    mod = e.get('grass_color_modifier')
+    if mod == 'swamp': gr = 0x6A7039
+    if mod == 'dark_forest': gr = ((gr & 0xFEFEFE) + 0x28340A) >> 1
+    bio[m[1]] = '%06x%06x%06x' % (gr, fo, cv(e.get('water_color', 0x3f76e4)))
+js = lambda o: json.dumps(o, separators=(',', ':'))
+with open(out, 'w', newline='\n') as f:
+    f.write('// Generated by tools/gen_data.py - derived facts only (average colours, default states, biome tints).\n')
+    f.write('const PROP_DEFAULTS=%s;\nconst BLOCK_DEFAULTS=%s;\n' % (js(G), js(EX)))
+    f.write('const BLOCK_COLORS=%s;\nconst BIOME_COLORS=%s;\n' % (js(cols), js(bio)))
+print(len(cols), 'blocks', len(bio), 'biomes'); print('tinted', tinted); print(G)
+print({k: cols.get(k) for k in ['stone', 'grass_block', 'oak_log', 'chest', 'white_bed', 'water', 'oak_leaves', 'poppy', 'diamond_ore', 'oak_sign', 'white_banner', 'red_poplar_leaves']}); print(bio.get('plains'), bio.get('swamp'))

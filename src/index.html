@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MC World Viewer</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl" aria-label="3D view of the world"></canvas>
+<canvas id="map" hidden aria-label="Top-down map of the world"></canvas>
+
+<header id="bar" hidden>
+  <div class="world"><img id="wicon" alt="" hidden><div><h1 id="wname"></h1><p id="wsub"></p></div></div>
+  <div class="seg" id="dims" role="group" aria-label="Dimension"></div>
+  <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true">3D</button><button id="vmap" aria-pressed="false">Map</button></div>
+  <span class="grow"></span>
+  <button id="shot" class="btn quiet">Save image</button>
+  <button id="other" class="btn quiet">Open another world</button>
+  <button id="ptoggle" class="btn quiet" aria-expanded="true" aria-controls="panel">Hide panel</button>
+</header>
+
+<aside id="panel" hidden aria-label="World tools">
+  <nav id="tabs" aria-label="Sections">
+    <button data-tab="places">Places</button><button data-tab="people">Players</button><button data-tab="pics">Images</button><button data-tab="find">Blocks</button><button data-tab="view">View</button><button data-tab="world">World</button>
+  </nav>
+  <div class="tab" id="t-places">
+    <section>
+      <h2>Go to coordinates</h2>
+      <form id="goto"><input id="gotoIn" autocomplete="off" spellcheck="false" placeholder="x z  or  x y z" aria-label="Coordinates"><button class="btn">Go</button></form>
+      <div id="places" class="list"></div>
+    </section>
+    <section>
+      <h2>Waypoints</h2>
+      <label class="check" id="wpRow"><input type="checkbox" id="wpOn" checked><span>Show in 3D and on the map</span></label>
+      <input type="search" id="wpq" class="filter" placeholder="Filter waypoints" aria-label="Filter waypoints" hidden>
+      <div id="wps" class="list"></div>
+      <p id="wpMsg" class="hint"></p>
+      <button id="wpAdd" class="btn">Add waypoint files</button>
+    </section>
+  </div>
+  <div class="tab" id="t-people" hidden>
+    <section>
+      <div id="people" class="list"></div>
+      <div id="who" hidden><label class="check" id="whoRow"><input type="checkbox" id="whoOn"><span>Show account names</span></label><p id="whoMsg" class="hint"></p><button id="whoGo" class="btn" hidden>Try again</button></div>
+    </section>
+  </div>
+  <div class="tab" id="t-pics" hidden>
+    <section>
+      <div id="picKinds" class="seg" role="group" aria-label="Kind of image" hidden></div>
+      <input type="search" id="picq" class="filter" placeholder="Filter by name" aria-label="Filter images by name" hidden>
+      <p id="picMsg" class="hint"></p>
+      <button id="picAll" class="btn" hidden>Search the whole world</button>
+      <div id="pics" class="list"></div>
+      <button id="picAdd" class="btn">Add images.db file</button>
+    </section>
+  </div>
+  <div class="tab" id="t-find" hidden>
+    <section>
+      <h2>Find blocks near you</h2>
+      <form id="find"><input id="findIn" autocomplete="off" spellcheck="false" placeholder="diamond_ore, chest, spawner" aria-label="Block name"><button class="btn">Find</button></form>
+      <p id="findMsg" class="hint">Searches outward from where you are.</p>
+      <div id="found" class="list"></div>
+    </section>
+  </div>
+  <div class="tab" id="t-view" hidden>
+    <section>
+      <p id="slow" class="hint" hidden>This browser is not using your graphics card, so the view will be slow. In Chrome or Edge, open Settings, then System, turn on graphics acceleration and restart the browser.</p>
+      <label class="row"><span>Distance</span><output id="oDist"></output><input type="range" id="dist" min="3" max="40" value="12"></label>
+      <label class="row"><span>Time of day</span><output id="oTime"></output><input type="range" id="time" min="0" max="23900" step="100" value="6000"></label>
+      <label class="row"><span>Cut away above</span><output id="oSlice"></output><input type="range" id="slice" min="-64" max="320" value="320"></label>
+      <label class="row"><span>Brightness</span><output id="oBright"></output><input type="range" id="bright" min="0" max="60" value="8"></label>
+      <label class="check"><input type="checkbox" id="caves"><span>Draw dark caves</span></label>
+      <label class="check" id="picRow"><input type="checkbox" id="picOn" checked><span>Show images, maps and paintings</span></label>
+    </section>
+    <section>
+      <h2>Textures</h2>
+      <p id="packMsg" class="hint">Showing built-in colours. For the real look, load a client <code>.jar</code> (1.13 or newer) from your <code>versions</code> folder. Resource packs and mod jars can go on top.</p>
+      <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
+    </section>
+  </div>
+  <div class="tab" id="t-world" hidden><section><dl id="info"></dl></section></div>
+</aside>
+
+<div id="marks" aria-hidden="true"></div>
+<dialog id="stats" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><select id="stWho" aria-label="Player"></select><button id="stClose" class="btn">Close</button></header><div id="stBody"></div></dialog>
+<div id="inspect" hidden role="status"></div>
+<div id="help" hidden><h2>Controls</h2><button class="x" id="helpClose" aria-label="Close">×</button><dl id="keys"></dl></div>
+<footer id="hud" hidden><span id="pos"></span><button id="helpBtn" aria-expanded="false" aria-controls="help">Controls</button><span id="busy" role="status"></span></footer>
+<div id="toast" role="alert" hidden></div>
+
+<main id="start">
+  <div class="card">
+    <h1>Open a Minecraft world</h1>
+    <p>Java Edition saves from any version. Files are read on this computer and never uploaded.</p>
+    <div class="btns big"><button id="oZip" class="btn main">Choose .zip</button><button id="oDir" class="btn main">Choose folder</button></div>
+    <p class="drop" id="dropHint">or drop either one anywhere on this page</p>
+    <section id="mine" hidden aria-label="Worlds on this computer">
+      <input type="search" id="mineq" class="filter" placeholder="Filter worlds" aria-label="Filter worlds" hidden>
+      <div id="mineList" class="list"></div>
+    </section>
+    <div class="where" id="where"><span>Saves are usually in</span><code id="savePath"></code><button id="copyPath" class="link">Copy</button></div>
+    <button id="oDemo" class="link">Explore this sample island instead</button>
+    <p id="startMsg" role="status"></p>
+    <div id="pick" hidden></div>
+  </div>
+</main>
+<div id="dropper" hidden><p>Drop to open</p></div>
+<input type="file" id="fZip" accept=".zip,.mclevel,.mine,.dat,.mca,.mcr" multiple hidden>
+<input type="file" id="fDir" webkitdirectory hidden>
+<input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
+<input type="file" id="fPack" accept=".jar,.zip" multiple hidden>
+<script id="core">/*CORE*/</script>
+</body>
+</html>

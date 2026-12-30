@@ -1,0 +1,235 @@
+//! MC World Viewer as a Windows app: a window showing the bundled page, plus the few things a page cannot do itself
+//! (find worlds, read them from disk, ask Mojang for names). Nothing listens on the network and world files are never written.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod players;
+mod worlds;
+
+use percent_encoding::percent_decode_str;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    fs,
+    io::{Read, Seek, SeekFrom},
+    path::PathBuf,
+    sync::{mpsc, Arc, Mutex},
+    thread,
+};
+use tao::{
+    dpi::LogicalSize,
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoop},
+    platform::windows::{IconExtWindows, WindowExtWindows},
+    window::{Icon, WindowBuilder},
+};
+use worlds::{Listed, World};
+use wry::{
+    http::{Request, Response},
+    raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle},
+    NewWindowResponse, RequestAsyncResponder, WebContext, WebViewBuilder,
+};
+
+const PAGE: &[u8] = include_bytes!("../../MC World Viewer.html");
+type Reply = Response<Vec<u8>>;
+
+/// Parent for the folder dialog, so it opens on top of the window.
+struct Parent(isize);
+impl HasWindowHandle for Parent {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        let h = Win32WindowHandle::new(self.0.try_into().map_err(|_| HandleError::Unavailable)?);
+        // SAFETY: the window lives until the process exits.
+        Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(h)) })
+    }
+}
+impl HasDisplayHandle for Parent {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        Ok(DisplayHandle::windows())
+    }
+}
+
+#[derive(Default)]
+struct State {
+    /// Folders the user added, kept in settings.json.
+    folders: Vec<PathBuf>,
+    worlds: HashMap<String, World>,
+    /// Files the page may read, by listing number and path. Nothing outside these can be requested.
+    open: HashMap<String, HashMap<String, PathBuf>>,
+    players: HashMap<String, Value>,
+}
+
+struct App {
+    data: PathBuf,
+    window: isize,
+    state: Mutex<State>,
+}
+
+fn reply(status: u16, kind: &str, body: Vec<u8>) -> Reply {
+    Response::builder().status(status).header("content-type", kind).header("cache-control", "no-store").body(body).unwrap()
+}
+fn ok(v: Value) -> Reply {
+    reply(200, "application/json", v.to_string().into_bytes())
+}
+fn fail(status: u16, why: &str) -> Reply {
+    reply(status, "application/json", json!({ "error": why }).to_string().into_bytes())
+}
+
+impl App {
+    fn load(data: PathBuf, window: isize) -> Self {
+        let saved: Value = fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let folders = saved["folders"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(PathBuf::from)).collect();
+        App { data, window, state: Mutex::new(State { folders, ..Default::default() }) }
+    }
+
+    fn save(&self, s: &State) {
+        let v = json!({ "folders": s.folders.iter().map(|f| f.to_string_lossy()).collect::<Vec<_>>() });
+        let _ = fs::write(self.data.join("settings.json"), v.to_string());
+    }
+
+    fn list(&self) -> Reply {
+        let folders = self.state.lock().unwrap().folders.clone();
+        let found = worlds::find(&folders);
+        let out: Vec<Value> = found.iter().map(|w| json!({ "id": w.id, "name": worlds::display_name(w), "source": w.source, "modified": w.modified, "path": w.dir.to_string_lossy(), "icon": w.dir.join("icon.png").is_file(), "added": w.added.as_ref().map(|a| a.to_string_lossy()) })).collect();
+        self.state.lock().unwrap().worlds = found.into_iter().map(|w| (w.id.clone(), w)).collect();
+        ok(json!({ "worlds": out }))
+    }
+
+    fn listing(&self, files: Vec<Listed>) -> Value {
+        let mut s = self.state.lock().unwrap();
+        let key = s.open.len().to_string();
+        let entries: Vec<Value> = files.iter().map(|f| json!([f.rel, f.size])).collect();
+        s.open.insert(key.clone(), files.into_iter().map(|f| (f.rel, f.path)).collect());
+        json!({ "key": key, "entries": entries })
+    }
+
+    fn pick(&self) -> Reply {
+        let Some(dir) = rfd::FileDialog::new().set_title("Choose a world, a saves folder or a server folder").set_parent(&Parent(self.window)).pick_folder() else { return ok(json!({ "cancelled": true })) };
+        self.add(dir)
+    }
+
+    fn add(&self, dir: PathBuf) -> Reply {
+        let found = worlds::inside(&dir);
+        if found.is_empty() {
+            return ok(self.listing(worlds::everything(&dir))); // perhaps a save from before level.dat existed
+        }
+        let mut s = self.state.lock().unwrap();
+        if !s.folders.contains(&dir) {
+            s.folders.push(dir);
+            self.save(&s);
+        }
+        ok(json!({ "found": found.iter().map(|d| d.to_string_lossy()).collect::<Vec<_>>() }))
+    }
+
+    fn forget(&self, id: &str) -> Reply {
+        let mut s = self.state.lock().unwrap();
+        let Some(folder) = s.worlds.get(id).and_then(|w| w.added.clone()) else { return fail(404, "Not an added folder") };
+        s.folders.retain(|f| *f != folder);
+        self.save(&s);
+        ok(json!({}))
+    }
+
+    fn file(&self, rest: &str, query: &str) -> Reply {
+        let (key, path) = rest.split_once('/').unwrap_or((rest, ""));
+        let path = percent_decode_str(path).decode_utf8_lossy();
+        let Some(p) = self.state.lock().unwrap().open.get(key).and_then(|m| m.get(path.as_ref())).cloned() else { return fail(404, "Unknown file") };
+        let num = |k: &str| query.split('&').find_map(|q| q.strip_prefix(k)?.strip_prefix('=')?.parse::<u64>().ok());
+        let read = || -> std::io::Result<Vec<u8>> {
+            let mut f = fs::File::open(&p)?;
+            f.seek(SeekFrom::Start(num("at").unwrap_or(0)))?;
+            let mut out = Vec::new();
+            f.take(num("n").unwrap_or(u64::MAX)).read_to_end(&mut out)?;
+            Ok(out)
+        };
+        read().map_or_else(|e| fail(500, &e.to_string()), |b| reply(200, "application/octet-stream", b))
+    }
+
+    /// level.dat or icon.png of a listed world, for the start screen.
+    fn part(&self, id: &str, name: &str, kind: &str) -> Reply {
+        let dir = self.state.lock().unwrap().worlds.get(id).map(|w| w.dir.clone());
+        dir.and_then(|d| fs::read(d.join(name)).ok()).map_or_else(|| fail(404, "Not found"), |b| reply(200, kind, b))
+    }
+
+    fn player(&self, id: &str) -> Reply {
+        if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return fail(400, "Not a player ID");
+        }
+        if let Some(v) = self.state.lock().unwrap().players.get(id) {
+            return ok(v.clone());
+        }
+        match players::look_up(id) {
+            Ok(v) => {
+                self.state.lock().unwrap().players.insert(id.into(), v.clone());
+                ok(v)
+            }
+            Err(s) => fail(s, "Mojang did not answer"),
+        }
+    }
+
+    fn answer(&self, path: &str, query: &str) -> Reply {
+        if path == "/" {
+            return reply(200, "text/html; charset=utf-8", PAGE.to_vec());
+        }
+        let Some((op, rest)) = path.strip_prefix("/api/").map(|p| p.split_once('/').unwrap_or((p, ""))) else { return fail(404, "Not found") };
+        match op {
+            "worlds" => self.list(),
+            "pick" => self.pick(),
+            "forget" => self.forget(rest),
+            "file" => self.file(rest, query),
+            "level" => self.part(rest, "level.dat", "application/octet-stream"),
+            "icon" => self.part(rest, "icon.png", "image/png"),
+            "player" => self.player(rest),
+            "open" => {
+                let w = self.state.lock().unwrap().worlds.get(rest).cloned();
+                w.map_or_else(|| fail(404, "That world is no longer there"), |w| ok(self.listing(worlds::files(&w))))
+            }
+            _ => fail(404, "Not found"),
+        }
+    }
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let data = std::env::var_os("MCWV_DATA").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("MC World Viewer"))).ok_or("LOCALAPPDATA is not set")?;
+    fs::create_dir_all(&data)?;
+    let events = EventLoop::new();
+    let window = WindowBuilder::new().with_title("MC World Viewer").with_inner_size(LogicalSize::new(1400.0, 880.0)).with_min_inner_size(LogicalSize::new(420.0, 480.0)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events)?;
+    let app = Arc::new(App::load(data.clone(), window.hwnd() as isize));
+
+    // File reads share a few threads. Anything that waits for a person or the internet gets its own.
+    let (send, jobs) = mpsc::channel::<(Request<Vec<u8>>, RequestAsyncResponder)>();
+    let jobs = Arc::new(Mutex::new(jobs));
+    for _ in 0..8 {
+        let (app, jobs) = (app.clone(), jobs.clone());
+        thread::spawn(move || loop {
+            let Ok((req, out)) = jobs.lock().unwrap().recv() else { return };
+            out.respond(app.answer(req.uri().path(), req.uri().query().unwrap_or("")));
+        });
+    }
+    let mut context = WebContext::new(Some(data.join("webview")));
+    let ours = |url: &str| ["http://mcwv.localhost/", "mcwv://localhost/", "blob:http://mcwv.localhost/", "about:blank"].iter().any(|p| url.starts_with(p));
+    let _view = WebViewBuilder::new_with_web_context(&mut context)
+        .with_asynchronous_custom_protocol("mcwv".into(), move |_, req, out| {
+            let path = req.uri().path().to_string();
+            if path.starts_with("/api/pick") || path.starts_with("/api/player/") {
+                let app = app.clone();
+                thread::spawn(move || out.respond(app.answer(&path, "")));
+            } else {
+                let _ = send.send((req, out));
+            }
+        })
+        .with_background_color((16, 21, 26, 255))
+        .with_navigation_handler(move |url| ours(&url))
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_url("mcwv://localhost/")
+        .build(&window)?;
+    events.run(move |event, _, flow| {
+        *flow = ControlFlow::Wait;
+        let _keep = &window;
+        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
+            *flow = ControlFlow::Exit;
+        }
+    });
+}
+
+fn main() {
+    if let Err(e) = run() {
+        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("MC World Viewer").set_description(format!("The viewer could not start: {e}\n\nIt needs Microsoft Edge WebView2, which comes with Windows 11 and most copies of Windows 10.")).show();
+    }
+}
