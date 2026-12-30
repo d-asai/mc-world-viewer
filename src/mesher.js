@@ -80,14 +80,16 @@ async function meshChunk(getChunk, dim, cx, cz, opts, reader) {
   let y0 = Infinity, y1 = -Infinity;
   C.secs.forEach((s, i) => { if (s && s.b) { y0 = Math.min(y0, (C.minS + i) * 16); y1 = Math.max(y1, (C.minS + i + 1) * 16); } });
   y1 = Math.min(y1, opts.sliceY); if (!(y1 > y0)) return { empty: true };
+  const clip = opts.clip, print = opts.print; if (clip) { y0 = Math.max(y0, clip[1]); y1 = Math.min(y1, clip[4] + 1); if (y1 <= y0) return { empty: true }; } // clip: only the blocks inside this box
   const H = y1 - y0 + 2, size = H * PA; if (padId.length < size) { padId = new Uint16Array(size); padLt = new Uint8Array(size); }
   padId.fill(0, 0, size);
   const sliced = opts.sliceY < C.maxY, hide = !opts.caves && !dim.noSky && !sliced;
   for (let z = -1; z < 17; z++) for (let x = -1; x < 17; x++) {
     const c = nb[((z + 16) >> 4) * 3 + ((x + 16) >> 4)], bx = x & 15, bz = z & 15, base = (z + 1) * PW + x + 1, col = (bz << 4) | bx;
+    const outside = clip && (cx * 16 + x < clip[0] || cx * 16 + x > clip[3] || cz * 16 + z < clip[2] || cz * 16 + z > clip[5]);
     for (let y = y0 - 1; y <= y1; y++) {
       const i = (y - y0 + 1) * PA + base;
-      if (!c || y >= opts.sliceY) { padLt[i] = dim.noSky ? 0xb0 : 0xf0; continue; }
+      if (!c || y >= opts.sliceY || (clip && (outside || y < y0 || y >= y1))) { padLt[i] = dim.noSky ? 0xb0 : 0xf0; continue; }
       const s = c.sec(y >> 4), k = ((y & 15) << 8) | col;
       if (s) { if (s.b) { const v = s.b[k]; padId[i] = v; if (v && !infos[v]) stateInfo(v); } padLt[i] = s.l ? s.l[k] : 0xf0; } else padLt[i] = c.light(bx, y, bz);
     }
@@ -106,18 +108,19 @@ async function meshChunk(getChunk, dim, cx, cz, opts, reader) {
     const o = (z * 16 + x) * 12 + t * 3; tints[o] = r / n; tints[o + 1] = g / n; tints[o + 2] = b / n;
   }
   const wl = PACK && PACK.tex['block/water_still'], ll = PACK && PACK.tex['block/lava_still'];
-  qSolid.n = qTrans.n = 0;
+  qSolid.n = qTrans.n = 0; const want = new Set();
   for (let j = 1; j < H - 1; j++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
     const i = j * PA + (z + 1) * PW + x + 1; let id = padId[i]; if (!id) continue;
-    let f = infos[id]; if (f.inv) continue;
+    let f = infos[id]; if (f.inv) continue; if (f.want) want.add(f.want);
     if (f.occ === 63 && infos[padId[i - PA]].occ === 63 && infos[padId[i + PA]].occ === 63 && infos[padId[i - 1]].occ === 63 && infos[padId[i + 1]].occ === 63 && infos[padId[i - PW]].occ === 63 && infos[padId[i + PW]].occ === 63) continue;
     if (C.legacy && f.fix) { id = legacyFix(id, i); f = stateInfo(id); }
     const wy = j - 1, tOff = (z * 16 + x) * 12, seed = Math.imul(cx * 16 + x, 3129871) ^ Math.imul(cz * 16 + z, 116129781) ^ (wy + y0), hsh = (Math.imul(seed, Math.imul(seed, 42317861) + 11) >>> 16) & 0xffff;
     const quads = f.alts.length > 1 ? f.alts[hsh % f.alts.length] : f.alts[0], ox = f.sway ? ((hsh & 15) / 15 - 0.5) * 0.4 : 0, oz = f.sway ? (((hsh >> 4) & 15) / 15 - 0.5) * 0.4 : 0;
-    let lit = -1;
+    let lit = -1; if (print && !bulky(f)) continue; let sides = 0;
     for (let q = 0; q < quads.length; q++) {
       const Q = quads[q], d = Q.dir, N = i + NOFF[d]; let smooth = false;
-      if (Q.cull >= 0) {
+      if (print) { if (f.bulk === 2) { if (Q.cull < 0 || sides & (1 << d)) continue; sides |= 1 << d; if (bulky(infos[padId[N]]) === 2) continue; } }
+      else if (Q.cull >= 0) {
         const nid = padId[N], nf = infos[nid];
         if (nf.occ & (1 << (d ^ 1))) continue;
         if (f.same && nf.same === f.same && (f.same === 2 ? !(d & 1) || !nid : stateName[nid] === stateName[id])) continue;
@@ -139,7 +142,7 @@ async function meshChunk(getChunk, dim, cx, cz, opts, reader) {
         B.vert(x + px / 16 + ox, wy + py / 16, z + pz / 16 + oz, Math.max(0, Math.min(16, Q.uv[v * 2])), Math.max(0, Math.min(16, Q.uv[v * 2 + 1])), Q.layer, r, g, b, a * 255, s, t, fl);
       }
     }
-    if (f.fluid) fluidQuads(i, x, wy, z, f, tints, tOff, hide && j < open[i % PA], wl, ll);
+    if (f.fluid && !print) fluidQuads(i, x, wy, z, f, tints, tOff, hide && j < open[i % PA], wl, ll);
   }
   const signs = [];
   for (const t of C.be) {
@@ -152,9 +155,14 @@ async function meshChunk(getChunk, dim, cx, cz, opts, reader) {
     const i = (f[1] - y0 + 1) * PA + ((f[2] & 15) + 1) * PW + (f[0] & 15) + 1; if (hide && !(padLt[i] >> 4) && f[1] - y0 + 1 < open[i % PA]) continue; pics.push({ ...p, sky: padLt[i] >> 4, blk: padLt[i] & 15 });
   }
   const verts = qSolid.n, tverts = qTrans.n, [solid, groups] = qSolid.takeSorted();
-  return { solid, groups, trans: qTrans.take(), verts, tverts, y0, y1, signs, pics };
+  return { solid, groups, trans: qTrans.take(), verts, tverts, y0, y1, signs, pics, want: want.size ? [...want] : null };
 }
 
+/** For 3D printing: 2 a full cube, 1 another solid shape, 0 something with no thickness, such as grass. */
+function bulky(f) {
+  if (f.bulk !== undefined) return f.bulk; const a = [0, 0, 0, 0, 0, 0]; let v = 0; for (const q of f.alts[0]) { if (q.cull >= 0) a[q.cull] = Math.max(a[q.cull], q.area); const p = q.p, c = [p[4] * p[8] - p[5] * p[7], p[5] * p[6] - p[3] * p[8], p[3] * p[7] - p[4] * p[6]], e = [p[7] * p[11] - p[8] * p[10], p[8] * p[9] - p[6] * p[11], p[6] * p[10] - p[7] * p[9]]; v += (p[0] * (c[0] + e[0]) + p[1] * (c[1] + e[1]) + p[2] * (c[2] + e[2])) / 6; }
+  return (f.bulk = f.inv ? 0 : a.every((x) => x >= 255.9) ? 2 : v > 8 ? 1 : 0);
+}
 function fluidHeight(i, k) { const f = infos[padId[i]]; if (f.fluid !== k) return f.occ === 63 || (f.occ & 15) ? -1 : 0; if (infos[padId[i + PA]].fluid === k) return 1; return f.lvl >= 8 || !f.lvl ? 8 / 9 : (8 - f.lvl) / 9; }
 function fluidQuads(i, x, y, z, f, tints, tOff, deep, wl, ll) {
   const k = f.fluid, water = k === 1, up = infos[padId[i + PA]], B = water ? qTrans : qSolid, own = fluidHeight(i, k);
@@ -190,14 +198,14 @@ function columnTop(c, x, z, sliceY, nether) {
 }
 /** Top-down image of n x n chunks. Missing chunks stay transparent. */
 async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
-  const W = n * 16, px = new Uint8ClampedArray(W * W * 4); let any = false;
+  const W = n * 16, px = new Uint8ClampedArray(W * W * 4), want = new Set(); let any = false;
   for (let i = 0; i < n; i++) {
     const h = new Int16Array(16).fill(-9999), first = await getChunk(cx0 + i, cz0 - 1).catch(() => null); if (first) for (let x = 0; x < 16; x++) { const t = columnTop(first, x, 15, sliceY, dim.nether); if (t) h[x] = t.y; }
     for (let j = 0; j < n; j++) {
       const c = await getChunk(cx0 + i, cz0 + j).catch(() => null); if (!c) { h.fill(-9999); continue; }
       for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
         const t = columnTop(c, x, z, sliceY, dim.nether); if (!t) { h[x] = -9999; continue; }
-        any = true; const bc = biomeColors(c.biome(x, t.y, z)); let [rgb, tint] = mapColor(t.floorId || t.id); if (tint) rgb = tint > 3 ? mul(rgb, tint & 0xffffff) : mul(rgb, bc[tint]);
+        any = true; const bc = biomeColors(c.biome(x, t.y, z)); let [rgb, tint, more] = mapColor(t.floorId || t.id); if (more) want.add(more); if (tint) rgb = tint > 3 ? mul(rgb, tint & 0xffffff) : mul(rgb, bc[tint]);
         let r = rgb >> 16, g = (rgb >> 8) & 255, b = rgb & 255; const depth = t.y - t.floorY;
         if (depth) { const w = bc[3], a = Math.min(0.92, 0.5 + depth * 0.035), k = 0.85 - Math.min(0.35, depth * 0.012); r = r * (1 - a) + (w >> 16) * a * k; g = g * (1 - a) + ((w >> 8) & 255) * a * k; b = b * (1 - a) + (w & 255) * a * k; }
         else if (h[x] > -9999) { const s = 1 + Math.max(-0.32, Math.min(0.22, (t.y - h[x]) * 0.09)); r *= s; g *= s; b *= s; }
@@ -205,7 +213,7 @@ async function mapTile(getChunk, dim, cx0, cz0, n, sliceY) {
       }
     }
   }
-  return any ? px : null;
+  return any ? { px, want: want.size ? [...want] : null } : null;
 }
 
 /** BigInt / typed-array free copy of NBT for the UI. */

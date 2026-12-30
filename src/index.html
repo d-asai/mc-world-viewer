@@ -21,6 +21,7 @@
   <hr>
   <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-key="M"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-key="M"><i data-ic="map"></i><span>Map</span></button></div>
   <hr>
+  <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-key="R"><i data-ic="ruler"></i></button>
   <button id="shot" class="tool" aria-label="Save image" data-tip="Save image"><i data-ic="camera"></i></button>
   <button id="helpBtn" class="tool" aria-label="Controls" aria-expanded="false" aria-controls="help" data-tip="Controls"><i data-ic="keyboard"></i></button>
   <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-key="I"><i data-ic="drawer"></i></button>
@@ -32,12 +33,12 @@
 
 <aside id="panel" class="glass" hidden aria-label="Inspector">
   <nav id="tabs" aria-label="Sections">
-    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Blocks</button><button data-tab="view"><i data-ic="sliders"></i>View</button><button data-tab="world"><i data-ic="globe"></i>World</button>
+    <button data-tab="inspect"><i data-ic="crosshair"></i>Inspect</button><button data-tab="places"><i data-ic="pin"></i>Places</button><button data-tab="people"><i data-ic="users"></i>Players</button><button data-tab="pics"><i data-ic="image"></i>Images</button><button data-tab="find"><i data-ic="search"></i>Search</button><button data-tab="view"><i data-ic="sliders"></i>View</button><button data-tab="world"><i data-ic="globe"></i>World</button>
   </nav>
   <div class="tab" id="t-inspect">
     <section>
       <h2>Chunk <span id="chFrom" class="tag"></span></h2>
-      <dl class="data"><dt>Chunk X, Z</dt><dd id="chAt"></dd><dt>Block in chunk</dt><dd id="chIn"></dd><dt>Region file</dt><dd id="chReg"></dd><dt>Biome</dt><dd id="chBiome" class="words"></dd><dt>Block</dt><dd id="chBlock" class="words"></dd><dt>Camera</dt><dd id="chCam"></dd></dl>
+      <dl class="data"><dt>Chunk X, Z</dt><dd id="chAt"></dd><dt>Block in chunk</dt><dd id="chIn"></dd><dt>Region file</dt><dd id="chReg"></dd><dt>Biome</dt><dd id="chBiome" class="words"></dd><dt>Time spent here</dt><dd id="chSpent"></dd><dt>Block</dt><dd id="chBlock" class="words"></dd><dt>Camera</dt><dd id="chCam"></dd></dl>
     </section>
     <section>
       <h2>Selection <button class="tool small" id="selClose" aria-label="Clear selection" data-tip="Clear selection" data-key="Esc" hidden><i data-ic="close"></i></button></h2>
@@ -47,7 +48,10 @@
       <h2>Layers</h2>
       <label class="layer"><i data-ic="pin"></i><span>Waypoints</span><input type="checkbox" role="switch" id="wpOn" checked></label>
       <label class="layer"><i data-ic="users"></i><span>Players and spawn</span><input type="checkbox" role="switch" id="plOn" checked></label>
+      <label class="layer"><i data-ic="search"></i><span>Search results</span><input type="checkbox" role="switch" id="foundOn" checked></label>
       <label class="layer"><i data-ic="image"></i><span>Images, maps and paintings</span><input type="checkbox" role="switch" id="picOn" checked></label>
+      <label class="layer" data-tip="Colours the map by how long players were around"><i data-ic="heat"></i><span>Time spent</span><input type="checkbox" role="switch" id="heatOn"></label>
+      <div id="heatKey" hidden><span>0</span><i></i><span id="heatMax"></span></div>
       <label class="layer"><i data-ic="grid"></i><span>Chunk borders</span><input type="checkbox" role="switch" id="gridOn"></label>
       <label class="layer"><i data-ic="cave"></i><span>Dark caves</span><input type="checkbox" role="switch" id="caves"></label>
       <label class="layer"><i data-ic="sun"></i><span>Sky</span><input type="checkbox" role="switch" id="skyOn"></label>
@@ -58,6 +62,16 @@
       <h2>Go to coordinates</h2>
       <form id="goto"><input id="gotoIn" class="mono" autocomplete="off" spellcheck="false" placeholder="x z  or  x y z" aria-label="Coordinates"><button class="btn">Go</button></form>
       <div id="places" class="list"></div>
+    </section>
+    <section>
+      <h2>Bookmarks</h2>
+      <form id="bmForm"><input id="bmIn" autocomplete="off" maxlength="60" placeholder="Name this place" aria-label="Name of the bookmark"><button class="btn"><i data-ic="bookmark"></i>Save</button></form>
+      <div id="bms" class="list"></div>
+      <p class="hint" id="bmMsg">Saves where you are now. Bookmarks stay in this viewer, and the world files are not changed.</p>
+    </section>
+    <section id="busySpots" hidden>
+      <h2>Most time spent</h2>
+      <div id="spots" class="list"></div>
     </section>
     <section>
       <h2>Waypoints</h2>
@@ -85,9 +99,11 @@
   </div>
   <div class="tab" id="t-find" hidden>
     <section>
-      <h2>Find blocks near you</h2>
-      <form id="find"><input id="findIn" autocomplete="off" spellcheck="false" placeholder="diamond_ore, chest, spawner" aria-label="Block name"><button class="btn">Find</button></form>
-      <p id="findMsg" class="hint">Searches outward from where you are.</p>
+      <div id="findKinds" class="seg fill" role="group" aria-label="What to look for"><button data-kind="items">Items</button><button data-kind="blocks">Blocks</button><button data-kind="mobs">Mobs</button><button data-kind="starts">Structures</button><button data-kind="portals">Portals</button></div>
+      <form id="find"><input type="search" id="findIn" autocomplete="off" spellcheck="false" aria-label="Search"><button id="findGo" class="btn">Find</button></form>
+      <div id="findChips" class="chips" role="group" aria-label="Kinds to show" hidden></div>
+      <p id="findMsg" class="hint" role="status"></p>
+      <button id="findAll" class="btn" hidden></button>
       <div id="found" class="list"></div>
     </section>
   </div>
@@ -101,12 +117,40 @@
     </section>
     <section>
       <h2>Textures</h2>
+      <label class="layer" id="autoRow" hidden><i data-ic="image"></i><span>Find textures automatically</span><input type="checkbox" role="switch" id="autoOn"></label>
       <p id="packMsg" class="hint">Showing built-in colours. For the real look, load a client <code>.jar</code> (1.13 or newer) from your <code>versions</code> folder. Resource packs and mod jars can go on top.</p>
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
     </section>
   </div>
-  <div class="tab" id="t-world" hidden><section><dl id="info" class="data"></dl></section></div>
+  <div class="tab" id="t-world" hidden>
+    <section><dl id="info" class="data"></dl></section>
+    <section>
+      <h2>Save the map as an image</h2>
+      <div class="btns"><select id="mapScale" aria-label="Size of the image"></select><button id="mapSave" class="btn"><i data-ic="download"></i>Save map</button></div>
+      <p class="hint">This is the whole dimension you are in.<span id="mapPart" hidden> Small pieces far away from the rest are left out.</span> To save a part of it, or to export a build as a 3D model, select an area with <button id="toRuler" class="link">Measure</button>.</p>
+    </section>
+    <section>
+      <h2>Compare with another copy</h2>
+      <div id="cmpPick" class="btns"><select id="cmpWith" aria-label="Copy to compare with"></select><button id="cmpGo" class="btn main">Compare</button></div>
+      <p id="cmpMsg" class="hint" role="status"></p>
+      <div id="cmpKinds" class="chips" role="group" aria-label="Changes to show" hidden></div>
+      <div id="cmpList" class="list"></div>
+      <button id="cmpClear" class="btn quiet" hidden>Clear comparison</button>
+    </section>
+  </div>
 </aside>
+
+<div id="measure" class="glass" role="region" aria-label="Measure" hidden>
+  <h2>Measure <button class="tool small" id="msClose" aria-label="Close" data-tip="Close" data-key="Esc"><i data-ic="close"></i></button></h2>
+  <p id="msHint" class="hint"></p>
+  <div id="msBody" hidden>
+    <dl class="data"><dt>Distance</dt><dd id="msDist"></dd><dt>Size X, Y, Z</dt><dd id="msSize"></dd><dt>Floor area</dt><dd id="msArea"></dd><dt>Volume</dt><dd id="msVol"></dd></dl>
+    <div class="range"><label>From Y<input id="msLow" class="mono" inputmode="numeric" autocomplete="off"></label><label>To Y<input id="msHigh" class="mono" inputmode="numeric" autocomplete="off"></label></div>
+    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file without colours, 1 mm per block"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
+  </div>
+</div>
+
+<div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
 <div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl></div>
 
@@ -138,13 +182,14 @@
   </div>
 </main>
 
-<dialog id="stats" class="glass" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><select id="stWho" aria-label="Player"></select><button id="stClose" class="tool" aria-label="Close"><i data-ic="close"></i></button></header><div id="stBody"></div></dialog>
+<dialog id="stats" class="glass" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><div id="stView" class="seg" role="group" aria-label="What to show"><button data-view="inv">Inventory</button><button data-view="stats">Statistics</button></div><select id="stWho" aria-label="Player"></select><button id="stClose" class="tool" aria-label="Close"><i data-ic="close"></i></button></header><div id="stBody"></div></dialog>
 <div id="toast" class="glass" role="alert" hidden></div>
 <div id="dropper" hidden><p>Drop to open</p></div>
-<div id="tip" class="glass" role="tooltip" hidden></div>
+<div id="tip" popover="manual" class="glass" role="tooltip" hidden></div>
 <input type="file" id="fZip" accept=".zip,.mclevel,.mine,.dat,.mca,.mcr" multiple hidden>
 <input type="file" id="fDir" webkitdirectory hidden>
 <input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
+<input type="file" id="fCompare" accept=".zip" multiple hidden>
 <input type="file" id="fPack" accept=".jar,.zip" multiple hidden>
 <script id="core">/*CORE*/</script>
 </body>

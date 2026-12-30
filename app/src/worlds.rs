@@ -108,7 +108,7 @@ pub fn find(known: &[PathBuf]) -> Vec<World> {
     out
 }
 
-fn walk(dir: &Path, rel: &str, keep: &dyn Fn(&str) -> bool, out: &mut Vec<Listed>) {
+pub fn walk(dir: &Path, rel: &str, keep: &dyn Fn(&str) -> bool, out: &mut Vec<Listed>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let (Ok(kind), name) = (e.file_type(), e.file_name().to_string_lossy().into_owned()) else { continue };
         let rel = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };

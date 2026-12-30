@@ -53,6 +53,7 @@ const INVISIBLE = /^(barrier|light|structure_void|moving_piston|end_gateway)$/;
 const hexInt = (s, o = 0) => parseInt(s.substr(o, 6), 16);
 function hashColor(n) { let h = 7; for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) | 0; const c = (k) => 90 + ((h >>> k) & 95); return (c(0) << 16) | (c(9) << 8) | c(18); }
 function faceColors(n) {
+  if (PACK && PACK.own && PACK.own[n] !== undefined) return [PACK.own[n], PACK.own[n], PACK.own[n]];
   let s = BLOCK_COLORS[n];
   if (!s) { const b = n.replace(/^.*:/, ''); s = BLOCK_COLORS[b]; if (!s) for (const suf of ['s', '_planks', '_block', '']) { const k = b.replace(/_(slab|stairs|wall|fence|fence_gate|button|pressure_plate|door|trapdoor)$/, '') + suf; if (BLOCK_COLORS[k]) { s = BLOCK_COLORS[k]; break; } } }
   if (!s) { const c = hashColor(n); return [c, c, c]; }
@@ -82,6 +83,7 @@ const constTint = (n) => ({ spruce_leaves: 0x619961, birch_leaves: 0x80a755, lil
 function tintFor(id) {
   const n = stateName[id], k = constTint(n);
   if (k) return k | (1 << 24);
+  if (n.includes(':') && !/leaves|vine|grass|fern|foliage|bush|clover|reed/.test(n)) return 0; // mods tint machines and ores in their own ways, which are not recorded anywhere
   if (n === 'redstone_wire') { const p = +propOf(id, 'power') / 15; return ((p ? Math.round(255 * (p * 0.6 + 0.4)) : 76) << 16) | (Math.round(255 * Math.max(0, p * p * 0.7 - 0.5)) << 8) | (1 << 24); }
   if (/water_cauldron|^water$|bubble_column/.test(n)) return TINT.water;
   if (/cherry_leaves|pale_oak_leaves|lava_cauldron|powder_snow|stonecutter/.test(n)) return 0;
@@ -239,30 +241,46 @@ let PACK = null; // { states:{name:json}, models:{path:json}, tex:{name:[layer,f
 const modelCache = new Map(), stateJson = new Map();
 const nsPath = (s) => { s = s.replace(/^minecraft:/, ''); return s.includes('/') || s.includes(':') ? s : 'block/' + s; };
 function packModel(ref) {
-  const k = nsPath(ref); let m = modelCache.get(k);
-  if (m === undefined) {
-    modelCache.set(k, null); const src = PACK.models[k]; let j = null; try { j = src && JSON.parse(src); } catch (e) {}
-    if (j) { const p = j.parent && !/^(minecraft:)?builtin\//.test(j.parent) ? packModel(j.parent) : null; m = { textures: { ...(p && p.textures), ...j.textures }, elements: j.elements || (p && p.elements) }; } else m = null;
-    modelCache.set(k, m);
-  }
+  const k = modelKeys(ref).find((q) => PACK.models[q] !== undefined) || nsPath(ref); let m = modelCache.get(k);
+  if (m === undefined) { modelCache.set(k, null); const j = PACK.models[k] && looseJSON(PACK.models[k]); m = j ? buildModel(j) : null; modelCache.set(k, m); }
   return m;
 }
-function packBake(v, tint, out) {
-  const m = packModel(v.model); if (!m || !m.elements) return;
-  bakeElements(m.elements, v.x || 0, v.y || 0, v.uvlock, (f) => {
+/** Model JSON with its parents worked in. parts: the pieces of models that mod loaders put together from several. */
+function buildModel(j, depth = 0) {
+  const p = j.parent && typeof j.parent === 'string' && !/^(minecraft:)?builtin\//.test(j.parent) ? packModel(j.parent) : null, parts = []; if (depth < 6) for (const c of [...Object.values((typeof j.children === 'object' && j.children) || {}), j.base]) { const q = typeof c === 'string' ? packModel(c) : c && typeof c === 'object' ? (typeof c.model === 'string' ? packModel(c.model) : buildModel(c, depth + 1)) : null; if (q) parts.push(q); }
+  return { textures: { ...(p && p.textures), ...j.textures }, elements: j.elements || (p && p.elements), parts: parts.length ? parts : p && p.parts };
+}
+const CUBE = [{ from: [0, 0, 0], to: [16, 16, 16], faces: Object.fromEntries(DIRS.map((d) => [d, { texture: '#particle' }])) }], SHAPED = /(chest|sign|bed|banner|skull|head|barrel_rack)$/;
+/** modded: a mod's own block, which may use a kind of model only its loader understands. Then a cube with its main texture has to do. */
+function packBake(v, tint, out, modded) {
+  if (!v) return; if (v.submodel && typeof v.submodel === 'object') for (const s of Object.values(v.submodel)) for (const o of Array.isArray(s) ? s : [s]) packBake({ ...o, submodel: null }, tint, out);
+  const m = v.model && typeof v.model === 'string' ? packModel(v.model) : null; if (m) bakeModel(m, v, tint, out, modded, 0);
+}
+function bakeModel(m, v, tint, out, modded, depth) {
+  const tex = v.textures ? { ...m.textures, ...v.textures } : m.textures; if (m.parts && depth < 6) for (const p of m.parts) bakeModel({ ...p, textures: { ...tex, ...p.textures } }, v, tint, out, false, depth + 1);
+  let els = m.elements; if (!els) { if (!modded || out.length) return; const main = tex.particle || tex.all || tex.texture || Object.values(tex)[0]; if (!main) return; tex.particle = main; els = CUBE; }
+  bakeElements(els, v.x || 0, v.y || 0, v.uvlock, (f) => {
     let r = f.texture, i = 0;
-    while (i++ < 12 && r) { if (typeof r === 'object') { r = r.sprite; continue; } if (r[0] === '#') r = m.textures[r.slice(1)]; else if (m.textures[r] !== undefined) r = m.textures[r]; else break; }
-    const t = typeof r === 'string' && PACK.tex[nsPath(r)]; if (!t) return { layer: PAT.noise, rgb: 0xb0b0b0, tint: 0, opaque: true, trans: false, gain: 1 };
-    const tn = f.tintindex !== undefined && f.tintindex >= 0 ? tint : 0;
-    return { layer: t[0], rgb: tn > 0xffffff ? tn & 0xffffff : 0xffffff, tint: tn > 0xffffff ? 0 : tn, opaque: !!(t[1] & 1), trans: !!(t[1] & 2), gain: 0 };
+    while (i++ < 12 && r) { if (typeof r === 'object') { r = r.sprite; continue; } if (r[0] === '#') r = tex[r.slice(1)]; else if (tex[r] !== undefined && tex[r] !== r) r = tex[r]; else break; }
+    const t = typeof r === 'string' && textureKeys(r).reduce((a, k) => a || PACK.tex[k], null); if (!t) return { layer: PAT.noise, rgb: 0xb0b0b0, tint: 0, opaque: true, trans: false, gain: 1 };
+    const tn = f.tintindex !== undefined && f.tintindex >= 0 ? tint : 0, plain = t[0] < PATTERNS.length; // no room left on the graphics card: its average colour instead
+    return { layer: t[0], rgb: plain ? t[2] : tn > 0xffffff ? tn & 0xffffff : 0xffffff, tint: tn > 0xffffff ? 0 : tn, opaque: !!(t[1] & 1), trans: !!(t[1] & 2), gain: plain ? 1 : 0 };
   }, out);
+}
+/** Forge's own blockstate format from 1.8 to 1.12: defaults, plus a piece for each property. */
+function forgeVariant(j, id) {
+  const p = stateProps[id], d = +p.data || 0, out = { ...j.defaults, textures: { ...(j.defaults && j.defaults.textures) } }, V = j.variants || {}, add = (o) => { if (Array.isArray(o)) o = o[0]; if (!o || typeof o !== 'object') return; Object.assign(out, o, { textures: { ...out.textures, ...o.textures } }); };
+  const full = Object.keys(V).filter((k) => Array.isArray(V[k]) || k.includes('=') || (V[k] && (V[k].model || V[k].textures))); let used = false;
+  for (const k in V) { if (full.includes(k)) continue; const o = V[k], vals = Object.keys(o || {}); if (!vals.length) continue; const pick = p[k] !== undefined ? p[k] : !used && vals.length > 2 ? vals[d % vals.length] : vals.includes('false') ? 'false' : vals.includes('north') ? 'north' : vals[0]; if (vals.length > 2) used = true; add(o[pick]); }
+  const names = full.filter((k) => k !== 'inventory'); if (names.length) add(V[names.find((k) => k === 'normal') ?? names[d % names.length]]); return out;
 }
 const OLD_NAME = {}; for (const k in RENAMED) OLD_NAME[RENAMED[k]] ||= k;
 function packStates(id) {
   const n = stateName[id], key = PACK.states[n] ? n : OLD_NAME[n]; let j = stateJson.get(n);
-  if (j === undefined) { try { j = JSON.parse(PACK.states[key]); } catch (e) { j = null; } stateJson.set(n, j); }
+  if (j === undefined) { j = PACK.states[key] ? looseJSON(PACK.states[key]) : null; stateJson.set(n, j); }
   if (!j) return null;
-  const tint = tintFor(id), one = (list) => { const alts = (Array.isArray(list) ? list : [list]).slice(0, 8).map((v) => { const q = []; packBake(v, tint, q); return q; }); return alts; };
+  const modded = n.includes(':') && !SHAPED.test(n), tint = tintFor(id), one = (list) => { const alts = (Array.isArray(list) ? list : [list]).slice(0, 8).map((v) => { const q = []; packBake(v, tint, q, modded); return q; }); return alts; };
+  if (j.forge_marker) return one(forgeVariant(j, id));
   if (j.variants) {
     let best = null, score = -1;
     for (const k in j.variants) {
@@ -270,6 +288,7 @@ function packStates(id) {
       for (const c of k.split(',')) { if (!c.includes('=')) continue; const [p, v] = c.split('='); if (propOf(id, p) !== v) { ok = false; break; } s++; }
       if (ok && s > score) { best = j.variants[k]; score = s; }
     }
+    if (!score && stateProps[id].data) { const all = Object.keys(j.variants).filter((k) => k !== 'inventory'); best = j.variants[all[+stateProps[id].data % all.length]]; } // 1.12 and older store a number where the names went; mods list them in that order as a rule
     if (!best) best = Object.values(j.variants)[0];
     return best ? one(best) : null;
   }
@@ -283,7 +302,12 @@ function packStates(id) {
 
 // ---- per-state render info ----
 let infos = [];
-function resetModels(pack) { PACK = pack; infos = []; modelCache.clear(); stateJson.clear(); }
+function resetModels(pack) { PACK = pack; if (pack) { pack.none = new Set(); pack.own = {}; pack.rgb = []; for (const k in pack.tex) pack.rgb[pack.tex[k][0]] = pack.tex[k][2]; } infos = []; mapColors.length = 0; modelCache.clear(); stateJson.clear(); }
+/** More blocks for the pack in use, once the library has found them. */
+function packAdd(m) {
+  if (!PACK) return; Object.assign(PACK.states, m.states); Object.assign(PACK.models, m.models); for (const k in m.tex) { PACK.tex[k] = m.tex[k]; if (m.tex[k][0] >= PATTERNS.length) PACK.rgb[m.tex[k][0]] = m.tex[k][2]; } const got = new Set([...Object.keys(m.states), ...m.none]); for (const n of got) { PACK.none.add(n); stateJson.delete(n); }
+  for (const [k, v] of modelCache) if (!v || !v.elements) modelCache.delete(k); for (let i = 1; i < stateName.length; i++) if (got.has(stateName[i])) { infos[i] = undefined; mapColors[i] = undefined; }
+}
 const AIR_INFO = { inv: true, occ: 0, dim: 0, alts: [[]], fluid: 0, lvl: 0, same: 0, fix: 0, sway: false, cube: false };
 /** occ: bitmask of faces that fully hide whatever is behind them. */
 function stateInfo(id) {
@@ -295,6 +319,7 @@ function stateInfo(id) {
   if (WET.test(n) || stateProps[id].waterlogged === 'true') { r.fluid = 1; r.lvl = 0; r.dim = 1; }
   let alts = PACK && packStates(id);
   if (alts && !alts.some((a) => a.length)) alts = null;
+  if (!alts && PACK && PACK.lazy && !PACK.none.has(n)) r.want = n;
   if (!alts) { const q = []; try { builtinModel(id, q); } catch (e) { console.warn('model', stateKeys, n, e); } alts = [q]; }
   r.alts = alts; const area = [0, 0, 0, 0, 0, 0];
   for (const q of alts[0]) if (q.cull >= 0 && q.opaque) area[q.cull] += q.area;
@@ -308,7 +333,9 @@ function stateInfo(id) {
 /** Colour a block shows from above on the map: [rgb, tint]. */
 const mapColors = [];
 function mapColor(id) {
-  let c = mapColors[id]; if (c) return c; const n = stateName[id], col = faceColors(n)[1];
+  let c = mapColors[id]; if (c) return c; const n = stateName[id];
+  if (n.includes(':') && PACK) { const f = stateInfo(id); if (f.want) return (mapColors[id] = [faceColors(n)[1], 0, n]); if (PACK.states[n]) { let r = 0, g = 0, b = 0, w = 0; for (const q of f.alts[0]) { const v = q.layer < PATTERNS.length ? q.rgb : PACK.rgb[q.layer]; if (v === undefined) continue; const k = q.dir === 1 ? 100 : 1; r += (v >> 16) * k; g += ((v >> 8) & 255) * k; b += (v & 255) * k; w += k; } if (w) return (mapColors[id] = [(Math.round(r / w) << 16) | (Math.round(g / w) << 8) | Math.round(b / w), /leaves|grass/.test(n) ? tintFor(id) : 0]); } }
+  const col = faceColors(n)[1];
   if (n === 'grass_block') c = [0xa4a4a4, TINT.grass]; else if (n === 'water' || WET.test(n)) c = [0xffffff, TINT.water]; else if (n === 'lava') c = [0xd85a12, 0];
   else if (/^(short_grass|fern|tall_grass|large_fern|bush|vine)$/.test(n)) c = [0x9a9a9a, n === 'vine' ? 2 : 1];
   else if (/leaves$/.test(n)) { const t = tintFor(id); c = /poplar|cherry|pale|azalea/.test(n) ? [col, 0] : t > 0xffffff ? [mul(col, t & 0xffffff), 0] : [col, t]; }

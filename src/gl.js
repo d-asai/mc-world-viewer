@@ -45,18 +45,24 @@ void main(){
 }`;
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
-in vec3 vUV; in vec3 vCol; in vec3 vRel; flat in uint vFlags; uniform sampler2DArray uTex; uniform vec3 uFog; uniform vec2 uFogR; uniform float uTrans; out vec4 o;
-void main(){ vec4 t = texture(uTex, vUV); if (uTrans < 0.5) { if (t.a < 0.4) discard; t.a = 1.0; } else if (t.a < 0.02) discard;
+in vec3 vUV; in vec3 vCol; in vec3 vRel; flat in uint vFlags; uniform sampler2DArray uTex, uTex2; uniform float uSplit; uniform vec3 uFog; uniform vec2 uFogR; uniform float uTrans; out vec4 o;
+vec4 tx(vec3 p){ vec2 a = dFdx(p.xy), b = dFdy(p.xy); return p.z < uSplit ? textureGrad(uTex, p, a, b) : textureGrad(uTex2, vec3(p.xy, p.z - uSplit), a, b); }
+void main(){ vec4 t = tx(vUV); if (uTrans < 0.5) { if (t.a < 0.4) discard; t.a = 1.0; } else if (t.a < 0.02) discard;
   float f = smoothstep(uFogR.x, uFogR.y, length(vRel.xz)); o = vec4(mix(t.rgb*vCol, uFog, f), t.a); }`;
 const FS_PICK = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
-in vec3 vUV; in vec3 vCol; in vec3 vRel; flat in uint vFlags; uniform sampler2DArray uTex; uniform float uFar; out vec4 o;
-void main(){ if (texture(uTex, vUV).a < 0.1) discard; float d = length(vRel)/uFar; vec3 e = fract(d*vec3(1.0,255.0,65025.0)); e -= e.yzz*vec3(1.0/255.0,1.0/255.0,0.0); o = vec4(e,1.0); }`;
+in vec3 vUV; in vec3 vCol; in vec3 vRel; flat in uint vFlags; uniform sampler2DArray uTex, uTex2; uniform float uSplit; uniform float uFar; out vec4 o;
+vec4 tx(vec3 p){ vec2 a = dFdx(p.xy), b = dFdy(p.xy); return p.z < uSplit ? textureGrad(uTex, p, a, b) : textureGrad(uTex2, vec3(p.xy, p.z - uSplit), a, b); }
+void main(){ if (tx(vUV).a < 0.1) discard; float d = length(vRel)/uFar; vec3 e = fract(d*vec3(1.0,255.0,65025.0)); e -= e.yzz*vec3(1.0/255.0,1.0/255.0,0.0); o = vec4(e,1.0); }`;
 const VS_LINE = `#version 300 es
 layout(location=0) in vec3 p; uniform mat4 uVP; uniform vec3 uOff; void main(){ gl_Position = uVP*vec4(p*1.004-0.002+uOff,1.0); gl_Position.z -= 0.0002*gl_Position.w; }`;
 const FS_LINE = `#version 300 es
 precision mediump float; uniform vec4 uC; out vec4 o; void main(){ o = uC; }`;
 
+const VS_EXTRA = `#version 300 es
+layout(location=0) in vec4 p; uniform mat4 uVP; uniform vec3 uOff; uniform vec4 uK[4]; out vec4 c; void main(){ c = uK[int(p.w)]; gl_Position = uVP*vec4(p.xyz+uOff,1.0); if (c.a == 0.0) gl_Position = vec4(2.0,2.0,2.0,1.0); }`;
+const FS_EXTRA = `#version 300 es
+precision mediump float; in vec4 c; out vec4 o; void main(){ o = c; }`;
 const VS_AREA = `#version 300 es
 layout(location=0) in vec3 p; uniform mat4 uVP; uniform vec3 uOff, uSize; void main(){ gl_Position = uVP*vec4(p*uSize+uOff,1.0); }`;
 
@@ -71,6 +77,8 @@ class Renderer {
     this.boxVao = gl.createVertexArray(); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     const L = []; for (let a = 0; a < 3; a++) for (const u of [0, 1]) for (const v of [0, 1]) for (const t of [0, 1]) { const p = [0, 0, 0]; p[a] = t; p[(a + 1) % 3] = u; p[(a + 2) % 3] = v; L.push(...p); }
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    this.extraP = this.program(VS_EXTRA, FS_EXTRA); this.extra = new Map(); this.extraOn = [true, true, true]; this.boxes = [];
+    this.cubeVao = gl.createVertexArray(); gl.bindVertexArray(this.cubeVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); const Q = [0, 0, 0, 1, 1, 1]; for (const f of FACE_XYZ) for (const i of [0, 1, 2, 0, 2, 3]) Q.push(...[0, 1, 2].map((k) => (f[i * 3 + k] > 2 ? 1 : 0))); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Q), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); // a line across, then a cube
     this.plateVao = gl.createVertexArray(); gl.bindVertexArray(this.plateVao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); const c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
@@ -86,15 +94,30 @@ class Renderer {
     if (q <= this.quads) return; const gl = this.gl, n = Math.max(q, this.quads * 2), a = new Uint32Array(n * 6); for (let i = 0; i < n; i++) a.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.STATIC_DRAW); this.quads = n;
   }
-  get maxLayers() { return this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS) - PATTERNS.length; }
-  /** Layer 0.. = procedural patterns, then the pack's textures (RGBA, size x size). */
-  setTextures(size, list) {
-    const gl = this.gl; if (this.tex) gl.deleteTexture(this.tex); this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(size) + 1, gl.RGBA8, size, size, PATTERNS.length + list.length); const k = size / 16;
-    this.proc.forEach((p, i) => { let d = p; if (k > 1) { d = new Uint8ClampedArray(size * size * 4); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = (((y / k) | 0) * 16 + ((x / k) | 0)) * 4, o = (y * size + x) * 4; d[o] = p[s]; d[o + 1] = p[s + 1]; d[o + 2] = p[s + 2]; d[o + 3] = p[s + 3]; } } gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer)); });
-    list.forEach((d, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, PATTERNS.length + i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(d.buffer)));
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY); const P = (a, b) => gl.texParameteri(gl.TEXTURE_2D_ARRAY, a, b); P(gl.TEXTURE_MAG_FILTER, gl.NEAREST); P(gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR); P(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); P(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext && !this.soft) gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+  /** Layers sit in up to two arrays, since one holds 2048 on most cards and the big modpacks need more. A vertex can name 4096. */
+  get maxLayers() { return Math.min(4096, 2 * this.gl.getParameter(this.gl.MAX_ARRAY_TEXTURE_LAYERS)) - PATTERNS.length; }
+  /** Layer 0.. = procedural patterns, then the pack's textures (RGBA, size x size). spare: room for more to be added later. */
+  setTextures(size, list, spare = 0) {
+    const gl = this.gl, T = gl.TEXTURE_2D_ARRAY, total = PATTERNS.length + list.length + spare, k = size / 16, ext = gl.getExtension('EXT_texture_filter_anisotropic'); for (const t of this.tex || []) gl.deleteTexture(t); this.split = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS); this.texSize = size; gl.activeTexture(gl.TEXTURE0);
+    this.tex = [Math.min(total, this.split), Math.max(1, total - this.split)].map((n) => { const t = gl.createTexture(); gl.bindTexture(T, t); gl.texStorage3D(T, Math.log2(size) + 1, gl.RGBA8, size, size, n); for (const [a, b] of [[gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(T, a, b); if (ext && !this.soft) gl.texParameterf(T, ext.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; });
+    this.putLayers(0, this.proc.map((p) => { if (k <= 1) return p; const d = new Uint8ClampedArray(size * size * 4); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const s = (((y / k) | 0) * 16 + ((x / k) | 0)) * 4, o = (y * size + x) * 4; d[o] = p[s]; d[o + 1] = p[s + 1]; d[o + 2] = p[s + 2]; d[o + 3] = p[s + 3]; } return d; }).concat(list));
+  }
+  putLayers(at, list) {
+    const gl = this.gl, T = gl.TEXTURE_2D_ARRAY; gl.activeTexture(gl.TEXTURE0);
+    this.tex.forEach((t, j) => { const from = Math.max(0, j * this.split - at), to = Math.min(list.length, (j + 1) * this.split - at); if (from >= to) return; gl.bindTexture(T, t); for (let i = from; i < to; i++) gl.texSubImage3D(T, 0, 0, 0, at + i - j * this.split, this.texSize, this.texSize, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(list[i].buffer)); gl.generateMipmap(T); });
+  }
+  addTextures(at, list) { this.putLayers(PATTERNS.length + at, list); }
+  /** Coloured faces over a chunk, showing what a comparison found. Four values a corner: x, y, z, kind. */
+  putExtra(k, cx, cz, data) { this.dropExtra(k); const gl = this.gl, n = data.length / 16; this.growIndex(n); const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ebo); gl.bindVertexArray(null); this.extra.set(k, { cx, cz, vao, vbo, n: n * 6 }); }
+  dropExtra(k) { const e = this.extra.get(k); if (!e) return; this.gl.deleteVertexArray(e.vao); this.gl.deleteBuffer(e.vbo); this.extra.delete(k); }
+  drawExtra(env) {
+    const gl = this.gl, c = this.cam; if (this.extra.size) {
+      const P = this.extraP, on = this.extraOn, near = []; for (const e of this.extra.values()) { const d = Math.hypot(e.cx * 16 + 8 - c.x, e.cz * 16 + 8 - c.z); if (d < env.fog + 12) near.push([d, e]); } near.sort((a, b) => b[0] - a[0]); gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.vp); gl.uniform4fv(P.u['uK[0]'], [0, 0, 0, 0, 0.133, 0.706, 0.549, on[0] ? 0.5 : 0, 0.851, 0.239, 0.345, on[1] ? 0.5 : 0, 0.812, 0.561, 0.078, on[2] ? 0.5 : 0]);
+      gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1.5, -4); for (const [, e] of near) { gl.uniform3f(P.u.uOff, e.cx * 16 - c.x, -c.y, e.cz * 16 - c.z); gl.bindVertexArray(e.vao); gl.drawElements(gl.TRIANGLES, e.n, gl.UNSIGNED_INT, 0); } gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true);
+    }
+    if (this.boxes.length) {
+      const A = this.area; gl.useProgram(A.p); gl.uniformMatrix4fv(A.u.uVP, false, this.vp); for (const b of this.boxes) { gl.uniform3f(A.u.uOff, b.a[0] - c.x - 0.01, b.a[1] - c.y - 0.01, b.a[2] - c.z - 0.01); gl.uniform3f(A.u.uSize, ...b.b.map((v, i) => v - b.a[i] + 0.02)); gl.depthMask(false); gl.uniform4f(A.u.uC, 0.063, 0.725, 0.506, 0.13); gl.bindVertexArray(this.cubeVao); gl.drawArrays(gl.TRIANGLES, 2, 36); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.uniform4f(A.u.uC, 0.2, 0.83, 0.6, 0.9); gl.bindVertexArray(this.boxVao); gl.drawArrays(gl.LINES, 0, 24); const [p, q] = b.line; gl.uniform3f(A.u.uOff, p[0] - c.x, p[1] - c.y, p[2] - c.z); gl.uniform3f(A.u.uSize, q[0] - p[0], q[1] - p[1], q[2] - p[2]); gl.uniform4f(A.u.uC, 1, 1, 1, 0.9); gl.bindVertexArray(this.cubeVao); gl.drawArrays(gl.LINES, 0, 2); gl.enable(gl.DEPTH_TEST); }
+    }
   }
   vao(data) {
     const gl = this.gl, vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -125,7 +148,7 @@ class Renderer {
     }
     return o.sort((p, q) => p.d - q.d);
   }
-  bind(P) { const gl = this.gl; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.vp); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex); gl.uniform1i(P.u.uTex, 0); }
+  bind(P) { const gl = this.gl; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.vp); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex[1]); gl.uniform1i(P.u.uTex2, 1); gl.uniform1f(P.u.uSplit, this.split); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex[0]); gl.uniform1i(P.u.uTex, 0); }
   drawList(P, list, trans) { const gl = this.gl, c = this.cam; for (const k of list) { const b = trans ? k.t : k.s; if (!b) continue; gl.uniform3f(P.u.uOff, k.cx * 16 - c.x, k.base - c.y, k.cz * 16 - c.z); gl.bindVertexArray(b.vao); gl.drawElements(gl.TRIANGLES, trans ? k.tn : k.sn, gl.UNSIGNED_INT, 0); } }
   /** Solid faces, leaving out the ones that point away from the camera. */
   drawSolid(P, list) {
@@ -150,7 +173,7 @@ class Renderer {
     const list = this.visible(env.fog), P = this.main, u = P.u; this.bind(P); gl.uniform1f(u.uDay, env.day); gl.uniform1f(u.uBright, env.bright); gl.uniform3f(u.uSkyTint, ...env.tint); gl.uniform3f(u.uFog, ...env.sky); gl.uniform2f(u.uFogR, env.fog * 0.72, env.fog);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.uniform1f(u.uTrans, 0); this.drawSolid(P, list); this.picCount = this.pics.draw(list, env); this.signCount = this.signs.draw(list, env); this.bind(P);
     gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(u.uTrans, 1); list.reverse(); this.drawList(P, list, true);
-    this.drawAreas(env, plates, outline);
+    this.drawAreas(env, plates, outline); this.drawExtra(env);
     if (sel) { const L = this.line; gl.useProgram(L.p); gl.uniformMatrix4fv(L.u.uVP, false, this.vp); gl.uniform3f(L.u.uOff, sel[0] - this.cam.x, sel[1] - this.cam.y, sel[2] - this.cam.z); gl.uniform4f(L.u.uC, 1, 1, 1, 0.95); gl.bindVertexArray(this.boxVao); gl.drawArrays(gl.LINES, 0, 24); }
     gl.bindVertexArray(null); return list.length;
   }

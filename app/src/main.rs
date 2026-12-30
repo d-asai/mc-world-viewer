@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod players;
 mod search;
+mod textures;
 mod worlds;
 
 use percent_encoding::percent_decode_str;
@@ -202,6 +203,23 @@ impl App {
         }
     }
 
+    /// The game's .jar and the mods for a world. query: v=<version of the world>
+    fn textures(&self, id: &str, query: &str) -> Reply {
+        let (w, known) = {
+            let s = self.state.lock().unwrap();
+            (s.worlds.get(id).cloned(), s.worlds.values().map(|w| w.dir.clone()).collect::<Vec<_>>())
+        };
+        let want = query.split('&').find_map(|q| q.strip_prefix("v=")).map(|v| percent_decode_str(v).decode_utf8_lossy().into_owned()).unwrap_or_default();
+        let game = textures::game_jar(&want, &known);
+        let mut files = w.as_ref().map(textures::mods).unwrap_or_default(); // a dropped .zip has no folder to look beside
+        if let Some((_, p)) = &game {
+            files.push(Listed { rel: "game.jar".into(), size: fs::metadata(p).map_or(0, |m| m.len()), path: p.clone() });
+        }
+        let mut v = self.listing(files);
+        v["game"] = json!(game.map(|g| g.0));
+        ok(v)
+    }
+
     fn answer(&self, path: &str, query: &str) -> Reply {
         if path == "/" {
             return reply(200, "text/html; charset=utf-8", PAGE.to_vec());
@@ -214,6 +232,8 @@ impl App {
             "show" => self.hide(rest, false),
             "file" => self.file(rest, query),
             "level" => self.part(rest, "level.dat", "application/octet-stream"),
+            "seed" => self.part(rest, "data/minecraft/world_gen_settings.dat", "application/octet-stream"),
+            "textures" => self.textures(rest, query),
             "icon" => self.part(rest, "icon.png", "image/png"),
             "player" => self.player(rest),
             "open" => {

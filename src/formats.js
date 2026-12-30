@@ -75,7 +75,7 @@ function scanWorlds(entries) {
     const pre = w.root ? w.root + '/' : '', find = (re) => entries.filter((e) => e.path.startsWith(pre) && re.test(e.path.slice(pre.length)));
     w.players = find(/^(playerdata|players\/data|players)\/[^/]+\.dat$/);
     w.stats = find(/^(stats|players\/stats)\/[^/]+\.json$/); w.advancements = find(/^(advancements|players\/advancements)\/[^/]+\.json$/); w.maps = new Map(find(/^data\/(map_\d+|minecraft\/maps\/\d+)\.dat$/).map((e) => [+/(\d+)\.dat$/.exec(e.path)[1], e])); w.resources = find(/^(resourcepacks\/)?resources\.zip$/)[0];
-    w.genSettings = find(/^data\/minecraft\/world_gen_settings\.dat$/)[0];
+    w.features = find(/(^|\/)data\/(Village|Temple|Fortress|Stronghold|Mineshaft|Monument|Mansion|EndCity)\.dat$/); w.genSettings = find(/^data\/minecraft\/world_gen_settings\.dat$/)[0];
     w.icon = find(/^icon\.png$/)[0]; w.userCache = entries.find((e) => /(^|\/)usercache\.json$/.test(e.path) && (w.root + '/').startsWith(e.path.slice(0, -14))); // servers keep it beside the world
     w.folder = w.root.split('/').pop(); worlds.push(w);
   }
@@ -123,7 +123,7 @@ function uuidOf(d, file) {
 async function readWorldInfo(w) {
   if (w.info) return w.info;
   const info = { name: w.folder || 'World', players: [] };
-  const player = (n, d, file) => { if (d && d.Pos) info.players.push({ name: n, uuid: uuidOf(d, file), pos: [...d.Pos], dim: d.Dimension, health: d.Health, xp: d.XpLevel, inv: d.Inventory, death: d.LastDeathLocation && d.LastDeathLocation.pos ? { pos: [...d.LastDeathLocation.pos], dim: d.LastDeathLocation.dimension } : null, bed: d.respawn && d.respawn.pos ? { pos: [...d.respawn.pos], dim: d.respawn.dimension } : d.SpawnX !== undefined ? { pos: [d.SpawnX, d.SpawnY, d.SpawnZ], dim: d.SpawnDimension ?? 'minecraft:overworld' } : null }); };
+  const player = (n, d, file) => { if (d && d.Pos) info.players.push({ name: n, uuid: uuidOf(d, file), pos: [...d.Pos], dim: d.Dimension, health: d.Health, xp: d.XpLevel, inv: d.Inventory, ender: d.EnderItems, equip: d.equipment, other: itemTotals({ ...d, Inventory: null, EnderItems: null, equipment: null }), death: d.LastDeathLocation && d.LastDeathLocation.pos ? { pos: [...d.LastDeathLocation.pos], dim: d.LastDeathLocation.dimension } : null, bed: d.respawn && d.respawn.pos ? { pos: [...d.respawn.pos], dim: d.respawn.dimension } : d.SpawnX !== undefined ? { pos: [d.SpawnX, d.SpawnY, d.SpawnZ], dim: d.SpawnDimension ?? 'minecraft:overworld' } : null }); };
   if (w.level) try {
     const r = NBT.parse(await autoInflate(await readEntry(w.level))), d = r.Data || r;
     if (d.LevelName) info.name = d.LevelName;
@@ -134,7 +134,7 @@ async function readWorldInfo(w) {
     if (d.GameType !== undefined) info.mode = ['Survival', 'Creative', 'Adventure', 'Spectator'][d.GameType];
     const df = d.difficulty_settings ? d.difficulty_settings.difficulty : ['Peaceful', 'Easy', 'Normal', 'Hard'][d.Difficulty]; if (df) info.difficulty = df[0].toUpperCase() + df.slice(1);
     if (d.hardcore || (d.difficulty_settings && d.difficulty_settings.hardcore)) info.mode = 'Hardcore';
-    if (d.Time !== undefined) info.days = Math.floor(Number(d.Time) / 24000);
+    if (d.Time !== undefined) { info.ticks = Number(d.Time); info.days = Math.floor(info.ticks / 24000); }
     player('Singleplayer', d.Player);
     // Forge 1.7-1.12 stores modded block names here.
     const ids = {}, reg = r.FML && (r.FML.Registries && r.FML.Registries['minecraft:blocks'] ? r.FML.Registries['minecraft:blocks'].ids : r.FML.ItemData);
@@ -216,7 +216,8 @@ class Chunk {
   }
 }
 
-function decodeChunk(root, cx, cz, dim) {
+/** bare: leave out the lighting, for when only the blocks matter. */
+function decodeChunk(root, cx, cz, dim, bare) {
   const c = new Chunk(cx, cz), L = root.Level || root; c.noSky = dim.noSky; c.dataVersion = root.DataVersion;
   c.status = L.status || L.Status; let hasSky = false;
   c.be = L.block_entities || L.TileEntities || []; c.ents = Array.isArray(L.Entities) ? L.Entities.filter((e) => HANGING.test(e.id || '')) : [];
@@ -246,7 +247,7 @@ function decodeChunk(root, cx, cz, dim) {
   const B = L.Biomes;
   if (B && B.length === 256) { c.colBiome = new Uint16Array(256); for (let i = 0; i < 256; i++) { const v = B instanceof Int32Array ? B[i] : B[i] & 255; c.colBiome[i] = biomeId(LEGACY_BIOMES[v] || v + ''); } }
   else if (B && B.length >= 1024) for (let s = 0; s < B.length >> 6; s++) { const q = c.sec(s + (B.length === 1536 ? -4 : 0)); if (q) { q.bio = new Uint16Array(64); for (let i = 0; i < 64; i++) q.bio[i] = biomeId(LEGACY_BIOMES[B[s * 64 + i]] || '' + B[s * 64 + i]); } }
-  finishLight(c, hasSky);
+  if (!bare) finishLight(c, hasSky);
   if (c.legacy) patchLegacyEntities(c);
   return c;
 }

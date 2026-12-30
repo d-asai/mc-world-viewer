@@ -11,17 +11,18 @@ function diskBlock(url, i) {
   if (!p) { p = diskFetch(url, i * DISK_BLOCK, DISK_BLOCK); p.catch(() => diskBlocks.delete(k)); }
   diskBlocks.set(k, p); if (diskBlocks.size > DISK_KEEP) diskBlocks.delete(diskBlocks.keys().next().value); return p;
 }
-async function diskBytes({ url, at, size }) {
-  if (size <= 0) return new Uint8Array(0); const a = Math.floor(at / DISK_BLOCK), b = Math.floor((at + size - 1) / DISK_BLOCK); if (b - a > 1) return diskFetch(url, at, size);
+async function diskBytes({ url, at, size, direct }) {
+  if (size <= 0) return new Uint8Array(0); if (direct) return diskFetch(url, at, size); const a = Math.floor(at / DISK_BLOCK), b = Math.floor((at + size - 1) / DISK_BLOCK); if (b - a > 1) return diskFetch(url, at, size);
   const parts = await Promise.all(a === b ? [diskBlock(url, a)] : [diskBlock(url, a), diskBlock(url, b)]), o = at - a * DISK_BLOCK; if (a === b) return parts[0].slice(o, o + size);
   const x = parts[0].subarray(o, o + size), y = parts[1].subarray(0, size - x.length), out = new Uint8Array(x.length + y.length); out.set(x); out.set(y, x.length); return out;
 }
-const cut = (f, a, b = f.size) => (f.url ? { url: f.url, at: f.at + Math.min(a, f.size), size: Math.max(0, Math.min(b, f.size) - a) } : f.slice(a, b));
+const cut = (f, a, b = f.size) => (f.url ? { url: f.url, at: f.at + Math.min(a, f.size), size: Math.max(0, Math.min(b, f.size) - a), direct: f.direct } : f.slice(a, b));
 async function bytesOf(blob) { return blob.url ? diskBytes(blob) : new Uint8Array(await blob.arrayBuffer()); }
 const bufferOf = async (blob) => (await bytesOf(blob)).buffer;
 const streamOf = async (blob) => (blob.url ? new Blob([await diskBytes(blob)]) : blob).stream();
 
-async function openZip(file) {
+/** assets: list only what is under assets/, for mod jars with tens of thousands of other files. */
+async function openZip(file, assets) {
   const tailLen = Math.min(file.size, 65557), tail = await bytesOf(cut(file, file.size - tailLen));
   const dv = new DataView(tail.buffer); let e = tail.length - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
@@ -37,6 +38,7 @@ async function openZip(file) {
     const flags = c.getUint16(p + 8, true), method = c.getUint16(p + 10, true);
     let csize = c.getUint32(p + 20, true), usize = c.getUint32(p + 24, true), lo = c.getUint32(p + 42, true);
     const nl = c.getUint16(p + 28, true), xl = c.getUint16(p + 30, true), cl = c.getUint16(p + 32, true);
+    if (assets && !(cd[p + 46] === 97 && cd[p + 47] === 115 && cd[p + 52] === 47)) { p += 46 + nl + xl + cl; continue; } // a, s ... /
     const path = cleanPath(TD.decode(cd.subarray(p + 46, p + 46 + nl)));
     for (let x = p + 46 + nl, xe = x + xl; x + 4 <= xe;) {
       const id = c.getUint16(x, true), l = c.getUint16(x + 2, true); let q = x + 4;

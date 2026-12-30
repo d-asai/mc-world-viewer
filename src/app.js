@@ -3,7 +3,7 @@ function startApp() {
   const $ = (id) => document.getElementById(id);
   const el = (t, p = {}, ...kids) => { const e = document.createElement(t); for (const k in p) k === 'on' ? Object.entries(p.on).forEach(([a, b]) => e.addEventListener(a, b)) : k === 'style' ? (e.style.cssText = p.style) : (e[k] = p[k]); e.append(...kids.filter((x) => x != null)); return e; };
   /** One entry in a panel list: a picture or colour, a name with an optional second line, and coordinates. */
-  const row = ({ icon, name, sub, at, go, title, extra }) => { const b = el(go ? 'button' : 'div', { className: 'main', title: title || name }, icon, el('span', { className: 'what' }, el('b', { textContent: name }), sub ? el('small', { textContent: sub, className: /(^|, )-?\d+ \S+ -?\d+$/.test(sub) ? 'mono' : '' }) : null), at ? el('span', { className: 'at', textContent: at }) : null); if (go) b.onclick = go; return el('div', { className: 'item' }, b, extra); };
+  const row = ({ icon, name, sub, at, go, title, extra }) => { const b = el(go ? 'button' : 'div', { className: 'main', title: title || name }, icon, el('span', { className: 'what' }, el('b', { textContent: name }), sub ? el('small', { textContent: sub, className: /(^|, )-?\d+ \S+ -?\d+$/.test(sub) ? 'mono' : '' }) : null), at ? el('span', { className: 'at', textContent: at }) : null); if (go) b.onclick = go; return el('div', { className: 'item' }, b, ...[extra].flat()); };
   const tool = (ic, label, click) => { const b = el('button', { className: 'tool', ariaLabel: label, on: { click } }, icon(ic)); b.dataset.tip = label; return b; };
   const dot = (c) => el('i', { className: 'dot', style: 'background:' + c }), spot = (p) => p.map((v) => (v === null ? '~' : Math.floor(v))).join(' '), heading = (t, n) => el('h3', {}, t, el('span', { textContent: n }));
   const toast = (m, good) => { $('toast').textContent = m; $('toast').classList.toggle('good', !!good); $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($('toast').hidden = true), 7000); };
@@ -16,11 +16,12 @@ function startApp() {
   // ---- workers ----
   const src = $('core').textContent + '\nstartWorker();', url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
   const N = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 2)), workers = []; let msgId = 0;
-  for (let i = 0; i < N; i++) {
-    const w = { w: new Worker(url), wait: new Map(), busy: 0 }; workers.push(w);
+  const newWorker = () => {
+    const w = { w: new Worker(url), wait: new Map(), busy: 0 };
     w.w.onmessage = ({ data }) => { const q = w.wait.get(data.id); if (!q) return; w.wait.delete(data.id); w.busy--; data.err ? q[1](new Error(data.err)) : q[0](data.r); };
-    w.w.onerror = (e) => toast('A background task failed: ' + e.message);
-  }
+    w.w.onerror = (e) => toast('A background task failed: ' + e.message); return w;
+  };
+  for (let i = 0; i < N; i++) workers.push(newWorker());
   const call = (w, m) => new Promise((a, b) => { m.id = ++msgId; w.wait.set(m.id, [a, b]); w.busy++; w.w.postMessage(m); });
   const all = (m) => Promise.all(workers.map((w) => call(w, { ...m })));
   const ownerOf = (cx, cz) => workers[((((cx >> 3) * 3 + (cz >> 3) * 5) % N) + N) % N]; // same cell -> same worker, so neighbours are usually cached
@@ -57,11 +58,13 @@ function startApp() {
       const ex = exists(cx, cz); if (!ex) { if (ex === undefined) left++; continue; } left++; if (!c) wait.push([cx, cz]);
       const w = ownerOf(cx, cz); if (w.busy >= 4) continue;
       if (!c) chunks.set(k, (c = { cx, cz })); c.busy = true; const g = gen, ep = epoch;
-      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.gen = g; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
+      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
     }
     pending = left; plates = wait;
   }
-  let pending = 0, due = false;
+  let pending = 0, due = false; const looked = new Set(); // mod blocks whose textures have arrived
+  /** Asks for the textures a mesh or map piece still misses. True when they came in the meantime, so it has to be made once more. */
+  const again = (m) => { if (!m || !m.want) return false; T.want(m.want); return m.want.some((n) => looked.has(n)); };
   const remesh = () => { gen++; schedule(); };
 
   // ---- sky ----
@@ -77,7 +80,7 @@ function startApp() {
   // ---- controls ----
   const keys = new Set(); let speed = 22, last = performance.now(), drag = null;
   const typing = (e) => /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-  addEventListener('keydown', (e) => { if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'KeyM') return setView(view === '3d' ? 'map' : '3d'); if (k === 'KeyI') return drawer(!open); if (k === 'Equal' || k === 'NumpadAdd') return zoomBy(1); if (k === 'Minus' || k === 'NumpadSubtract') return zoomBy(-1); if (k === 'Escape') return $('worldMenu').hidden ? select(null) : worldMenu(false); if (/^(Key[WASDEQC]|Space|Arrow\w+|Shift\w+)$/.test(k)) { if (k === 'Space' && e.target.tagName === 'BUTTON') return; if (k.startsWith('Arrow') && e.target.type === 'range') return; keys.add(k); e.preventDefault(); touch(); } });
+  addEventListener('keydown', (e) => { if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'KeyM') return setView(view === '3d' ? 'map' : '3d'); if (k === 'KeyI') return drawer(!open); if (k === 'Equal' || k === 'NumpadAdd') return zoomBy(1); if (k === 'Minus' || k === 'NumpadSubtract') return zoomBy(-1); if (k === 'KeyR') return T.measure(!T.ms.on); if (k === 'KeyB') { drawer(true); tabs('places'); return setTimeout(() => $('bmIn').focus()); } if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); if (/^(Key[WASDEQC]|Space|Arrow\w+|Shift\w+)$/.test(k)) { if (k === 'Space' && e.target.tagName === 'BUTTON') return; if (k.startsWith('Arrow') && e.target.type === 'range') return; keys.add(k); e.preventDefault(); touch(); } });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   const gl = $('gl'), dpr = () => Math.min(2, devicePixelRatio || 1), ptrs = new Map();
   gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, b: e.button }; gl.classList.add('drag'); if (document.activeElement) document.activeElement.blur(); });
@@ -127,7 +130,7 @@ function startApp() {
   const cur = { at: null, p: null, dist: null, info: null, key: '', busy: false, stale: false, t: 0 }, big = (n) => (n === null || n === undefined ? '–' : String(Math.floor(n)).replace('-', '\u2212'));
   /** The cursor, or else the selected block, or else the camera. */
   const point = () => cur.p || sel || (view === 'map' ? [Math.floor(M.x), null, Math.floor(M.z)] : [cam.x, cam.y, cam.z].map(Math.floor));
-  function setCursor(p, dist) { cur.p = p || null; cur.dist = dist || null; if (S.grid) touch(); pill(); ask(); }
+  function setCursor(p, dist) { cur.p = p || null; cur.dist = dist || null; T.hover(cur.p); if (S.grid) touch(); pill(); ask(); }
   /** Biome and block at that point. One question at a time; if the cursor has moved on by then, the next one follows. */
   async function ask() {
     if (!world || !dim) return; const p = point(), key = [p, view, epoch].join(); if (key === cur.key || cur.busy) return inspectUI(); cur.key = key; const [x, y, z] = p, there = exists(x >> 4, z >> 4), live = !!cur.p; if (there === undefined) cur.key = '';
@@ -141,24 +144,23 @@ function startApp() {
   }
   function inspectUI() {
     if (!open || $('t-inspect').hidden || !world) return; const p = point(), i = cur.info, from = cur.p ? 'Cursor' : sel ? 'Selection' : 'Camera', t = (((cam.yaw / (2 * Math.PI)) % 1) + 1) % 1; text('chFrom', from); $('chFrom').className = cur.p ? 'tag live' : 'tag';
-    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
+    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chSpent', T.spent(p[0] >> 4, p[2] >> 4) || '–'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
     text('chCam', `${big(cam.x)} ${big(cam.y)} ${big(cam.z)}, ${COMP[Math.round(t * 8) % 8]}`);
   }
   const zoomBy = (d) => (view === 'map' ? zoomAt(d > 0 ? 1.5 : 1 / 1.5, midX(), innerHeight / 2) : fly(d * 14)); $('zin').onclick = () => zoomBy(1); $('zout').onclick = () => zoomBy(-1);
-  function hudBusy() { if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : ''); $('busy').className = t ? 'on' : ''; text('busy', t || (meshErrors && view === '3d' ? `${meshErrors} damaged chunk${meshErrors > 1 ? 's' : ''} skipped` : '')); }
+  function hudBusy() { if (!world) return; const n = view === 'map' ? mapLeft : pending, t = opening || (n ? (view === 'map' ? `Drawing ${n} tiles` : `Loading ${n} chunks`) : T.loading ? 'Loading mod textures' : ''); $('busy').className = t ? 'on' : ''; text('busy', t || (meshErrors && view === '3d' ? `${meshErrors} damaged chunk${meshErrors > 1 ? 's' : ''} skipped` : '')); }
   let opening = '';
-  const KEYS = { '3d': [['W A S D', 'Fly'], ['E  Q', 'Up and down'], ['Shift', 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], ['M', 'Switch to the map'], ['I', 'Show or hide inspector']], map: [['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], ['M', 'Switch to 3D'], ['I', 'Show or hide inspector']] };
+  const KEYS = { '3d': [['W A S D', 'Fly'], ['E  Q', 'Up and down'], ['Shift', 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to the map'], ['I', 'Show or hide inspector']], map: [['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], ['R', 'Measure or select an area'], ['B', 'Bookmark this place'], ['M', 'Switch to 3D'], ['I', 'Show or hide inspector']] };
   function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...k.split(/ +/).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
   $('helpBtn').onclick = () => { helpUI($('help').hidden); }; $('helpClose').onclick = () => { helpUI(false); try { localStorage.setItem('mcwv-help', 'seen'); } catch (e) {} };
 
   // ---- inspector ----
   async function pickAt(x, y) {
-    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch();
+    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch(); if (T.ms.on) return T.click(h && h.block);
     if (pic && (!h || pic[0] < h.t + 0.15)) { const [, p, w, hh] = pic; return select([p.x + p.n[0] * 0.05, p.y + p.n[1] * 0.05, p.z + p.n[2] * 0.05].map(Math.floor), { pic: p, size: p.full || [w, hh] }); } if (!h) return select(null);
     const [bx, by, bz] = h.block; const i = await call(ownerOf(bx >> 4, bz >> 4), { op: 'block', x: bx, y: by, z: bz }).catch(() => null); if (i) select([bx, by, bz], i);
   }
-  const itemName = (i) => pretty(typeof i.id === 'number' ? 'item ' + i.id : i.id || '?');
-  const itemRow = (i) => el('li', {}, el('span', { textContent: itemName(i) }), el('span', { textContent: '×' + (i.count ?? i.Count ?? 1) }));
+  const itemRow = (i) => { const id = i.id === undefined ? '?' : itemId(i), notes = i.id === undefined ? [] : itemNotes(i); return el('li', { className: 'it' }, T.itemIcon(id), el('span', { textContent: pretty(id.replace(/^.*:/, '')) + (notes.length ? ` (${notes.join(', ')})` : '') }), el('span', { textContent: '×' + (i.count ?? i.Count ?? 1) })); };
   const lineText = (t) => textRuns(t).map((r) => r.t).join('').trim();
   /** quiet: leave the inspector on the tab it shows. */
   function select(p, i, quiet) {
@@ -190,8 +192,8 @@ function startApp() {
     for (const [, t, j, cx, cz] of jobs) {
       const w = ownerOf(cx, cz); if (w.busy >= 2) continue; if (dim.kind === 'region') { const r = regionIdx.get(t.x + ',' + t.z); if (!r.bits) { loadIndex(t.x + ',' + t.z, r); continue; } let any = 0; for (let a = 0; a < CELL; a++) for (let b = 0; b < CELL; b++) any |= r.bits[((cx + a) & 31) + ((cz + b) & 31) * 32]; if (!any) { t.st[j] = 2; mapLeft--; continue; } }
       t.st[j] = 1; const g = mapGen, ep = epoch;
-      call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((px) => {
-        if (g !== mapGen || ep !== epoch) return; t.st[j] = 2; if (!px) return; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
+      call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((m) => {
+        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
         const X = (j & 3) * 128, Z = (j >> 2) * 128; t.c.putImageData(new ImageData(px, 128, 128), X, Z); t.m.clearRect(X / 8, Z / 8, 16, 16); t.m.drawImage(t.cv, X, Z, 128, 128, X / 8, Z / 8, 16, 16); mapDirty = true;
       }, () => { if (g === mapGen && ep === epoch) t.st[j] = 2; }).finally(() => { mapTodo = true; });
     }
@@ -209,27 +211,28 @@ function startApp() {
     const now = performance.now(); if (mapLeft && !still() && now - mapAt > 40) mapDirty = true; const d = dpr(), w = Math.round(vw() * d), h = Math.round(innerHeight * d); if (mc.width !== w || mc.height !== h) { mc.width = w; mc.height = h; mapDirty = true; } if (!mapDirty) return; mapDirty = false; mapAt = now;
     mx.setTransform(d, 0, 0, d, 0, 0); mx.fillStyle = '#0d0f12'; mx.fillRect(0, 0, vw(), innerHeight); mx.imageSmoothingEnabled = M.s < 1; const sz = 512 * M.s;
     for (const t of tiles.values()) { const [x, y] = toScreen(t.x * 512, t.z * 512); if (x > vw() || y > innerHeight || x + sz < 0 || y + sz < 0) continue; mapSkeleton(t, x, y); const i = M.s < 0.2 || !t.cv ? t.mini : t.cv; if (i) { const a = Math.round(x * d) / d, b = Math.round(y * d) / d; mx.drawImage(i, a, b, Math.round((x + sz) * d) / d - a, Math.round((y + sz) * d) / d - b); } }
+    T.under(mx, toScreen);
     const lines = (step, style) => { const k = step * M.s; if (k < 7) return; mx.strokeStyle = style; mx.lineWidth = 1; mx.beginPath(); const [ox, oy] = toScreen(0, 0); for (let x = ((ox % k) + k) % k; x < vw(); x += k) { mx.moveTo(Math.round(x) + 0.5, 0); mx.lineTo(Math.round(x) + 0.5, innerHeight); } for (let y = ((oy % k) + k) % k; y < innerHeight; y += k) { mx.moveTo(0, Math.round(y) + 0.5); mx.lineTo(vw(), Math.round(y) + 0.5); } mx.stroke(); };
     if (S.grid) { lines(16, 'rgba(13,15,18,.4)'); lines(512, 'rgba(16,185,129,.75)'); }
     if (cur.p && 16 * M.s >= 7) { const k = 16 * M.s, [a, b] = toScreen((cur.p[0] >> 4) * 16, (cur.p[2] >> 4) * 16); mx.strokeStyle = '#10b981'; mx.lineWidth = 1.5; mx.strokeRect(a, b, k, k); }
-    const mark = (x, z, label, c, img) => { const [a, b] = toScreen(x, z); if (a < -99 || b < -30 || a > vw() + 99 || b > innerHeight + 30) return; mx.fillStyle = c; mx.strokeStyle = '#0d0f12'; mx.lineWidth = 2; if (img && img.complete && img.naturalWidth) { mx.imageSmoothingEnabled = false; mx.strokeRect(a - 8, b - 8, 16, 16); mx.drawImage(img, a - 8, b - 8, 16, 16); } else { mx.fillRect(a - 5, b - 5, 10, 10); mx.strokeRect(a - 5, b - 5, 10, 10); } mx.font = '600 12px Inter, "Segoe UI", system-ui'; mx.lineWidth = 4; mx.strokeText(label, a + 13, b + 4); mx.fillStyle = '#fff'; mx.fillText(label, a + 13, b + 4); };
+    const mark = (x, z, label, c, img, small) => { const [a, b] = toScreen(x, z); if (a < -99 || b < -30 || a > vw() + 99 || b > innerHeight + 30) return; mx.fillStyle = c; mx.strokeStyle = '#0d0f12'; mx.lineWidth = 2; if (img && img.complete && img.naturalWidth) { mx.imageSmoothingEnabled = false; mx.strokeRect(a - 8, b - 8, 16, 16); mx.drawImage(img, a - 8, b - 8, 16, 16); } else if (small) { mx.beginPath(); mx.arc(a, b, 4.5, 0, 7); mx.stroke(); mx.fill(); } else { mx.fillRect(a - 5, b - 5, 10, 10); mx.strokeRect(a - 5, b - 5, 10, 10); } if (!label) return; mx.font = '600 12px Inter, "Segoe UI", system-ui'; mx.lineWidth = 4; mx.strokeText(label, a + 13, b + 4); mx.fillStyle = '#fff'; mx.fillText(label, a + 13, b + 4); };
     // Images first, then players, waypoints, maps and paintings: earlier ones sit on top, and a label is left out where it would cover one already placed.
-    const all = [], put = (...a) => all.push(a), taken = []; const pins = R.pics.on ? placed().filter((p) => p.d === dim) : [], pin = (p) => put(p.at[0], p.at[2], p.name, PIC_COLOR[p.kind]); for (const p of pins) if (p.kind === 'image') pin(p);
-    if (plOn) for (const p of places()) put(p.pos[0], p.pos[2], p.name, p.spawn ? '#10b981' : '#f0b75c', faceImg(p.uuid)); if (wpOn) for (const p of waypoints()) put(p.pos[0] + 0.5, p.pos[2] + 0.5, p.name, p.color); for (const p of pins) if (p.kind !== 'image') pin(p);
-    mx.font = '600 12px Inter, "Segoe UI", system-ui'; for (const m of all) { const [a, b] = toScreen(m[0], m[1]), r = [a - 8, b - 8, a + 15 + mx.measureText(m[2]).width, b + 8]; if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) m[2] = ''; else taken.push(r); }
+    const all = [], put = (...a) => all.push(a), taken = []; const pins = R.pics.on ? placed().filter((p) => p.d === dim) : [], pin = (p) => put(p.at[0], p.at[2], p.name, PIC_COLOR[p.kind]); for (const p of pins) if (p.kind === 'image') pin(p); if (wpOn) for (const p of T.bookmarks()) put(p.pos[0] + 0.5, p.pos[2] + 0.5, p.name, p.color);
+    if (plOn) for (const p of places()) put(p.pos[0], p.pos[2], p.name, p.spawn ? '#10b981' : '#f0b75c', faceImg(p.uuid)); if (wpOn) for (const p of waypoints()) put(p.pos[0] + 0.5, p.pos[2] + 0.5, p.name, p.color); for (const p of T.marks()) { const [a, b] = toScreen(p.pos[0], p.pos[2]); if (a > -99 && b > -30 && a < vw() + 99 && b < innerHeight + 30) put(p.pos[0] + 0.5, p.pos[2] + 0.5, p.name, p.color, null, 1); } for (const p of pins) if (p.kind !== 'image') pin(p);
+    mx.font = '600 12px Inter, "Segoe UI", system-ui'; for (const m of all) { if (taken.length > 260) { m[2] = ''; continue; } const [a, b] = toScreen(m[0], m[1]), r = [a - 8, b - 8, a + 15 + mx.measureText(m[2]).width, b + 8]; if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) m[2] = ''; else taken.push(r); }
     for (const m of all.reverse()) mark(...m);
-    const [a, b] = toScreen(cam.x, cam.z); mx.save(); mx.translate(a, b); mx.rotate(cam.yaw + Math.PI); mx.beginPath(); mx.moveTo(0, -11); mx.lineTo(8, 9); mx.lineTo(0, 4); mx.lineTo(-8, 9); mx.closePath(); mx.fillStyle = '#fff'; mx.strokeStyle = '#0d0f12'; mx.lineWidth = 2; mx.fill(); mx.stroke(); mx.restore();
+    T.over(mx, toScreen); const [a, b] = toScreen(cam.x, cam.z); mx.save(); mx.translate(a, b); mx.rotate(cam.yaw + Math.PI); mx.beginPath(); mx.moveTo(0, -11); mx.lineTo(8, 9); mx.lineTo(0, 4); mx.lineTo(-8, 9); mx.closePath(); mx.fillStyle = '#fff'; mx.strokeStyle = '#0d0f12'; mx.lineWidth = 2; mx.fill(); mx.stroke(); mx.restore();
     if (sel) { const [p, q] = toScreen(sel[0], sel[2]), k = Math.max(8, M.s); mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.strokeRect(p + M.s / 2 - k / 2, q + M.s / 2 - k / 2, k, k); }
   }
   function mapMoved() { mapDirty = mapTodo = true; }
-  const mp = new Map(); mc.addEventListener('pointerdown', (e) => { mc.setPointerCapture(e.pointerId); mp.set(e.pointerId, [e.clientX, e.clientY]); mdrag = { moved: 0 }; });
+  const mp = new Map(); mc.addEventListener('pointerdown', (e) => { mc.setPointerCapture(e.pointerId); mp.set(e.pointerId, [e.clientX, e.clientY]); mdrag = { moved: 0 }; if (document.activeElement) document.activeElement.blur(); });
   const zoomAt = (f, x, y) => { const wx = (x - midX()) / M.s + M.x, wz = (y - innerHeight / 2) / M.s + M.z; M.s = Math.max(0.02, Math.min(24, M.s * f)); M.x = wx - (x - midX()) / M.s; M.z = wz - (y - innerHeight / 2) / M.s; mapMoved(); };
   const mapSpot = (e) => [Math.floor((e.clientX - midX()) / M.s + M.x), Math.floor((e.clientY - innerHeight / 2) / M.s + M.z)]; mc.addEventListener('pointerleave', () => { mapDirty = true; setCursor(null); });
   mc.addEventListener('pointermove', (e) => {
     const p = mp.get(e.pointerId); if (!p) { const [x, z] = mapSpot(e); if (cur.p && cur.p[0] === x && cur.p[2] === z) return; mapDirty = true; return setCursor([x, null, z]); }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (mp.size === 2) { const o = [...mp.entries()].find(([i]) => i !== e.pointerId)[1]; zoomAt(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(1, Math.hypot(p[0] - o[0], p[1] - o[1])), o[0], o[1]); } else { M.x -= dx / M.s; M.z -= dy / M.s; } p[0] = e.clientX; p[1] = e.clientY; mdrag.moved += Math.abs(dx) + Math.abs(dy); mapMoved();
   });
-  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); i ? select([x, i.y, z], i) : select(null); };
+  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); if (T.ms.on) return T.click(i && [x, i.y, z]); i ? select([x, i.y, z], i) : select(null); };
   mc.addEventListener('pointerup', mup); mc.addEventListener('pointercancel', mup); mc.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); setCursor([mapSpot(e)[0], null, mapSpot(e)[1]]); }, { passive: false });
   function setView(v) { $('marks').hidden = v !== '3d'; view = v; cur.p = cur.at = cur.info = null; helpUI(); $('v3d').setAttribute('aria-pressed', v === '3d'); $('vmap').setAttribute('aria-pressed', v === 'map'); gl.hidden = v !== '3d'; mc.hidden = v !== 'map'; if (v === 'map') { M.x = cam.x; M.z = cam.z; mapMoved(); } if (sel) select(sel, selInfo, true); touch(); pill(); hudBusy(); schedule(); ask(); }
 
@@ -282,7 +285,7 @@ function startApp() {
     const w = world, id = src.slice(2); if (!w) return null;
     if (src[0] === 'i') return canvasOf(mapPixels(w.tiles.get(src)), 128, 128);
     if (src[0] === 'm') { const e = w.maps && w.maps.get(+id); if (!e) return null; const r = NBT.parse(await autoInflate(await readEntry(e))), d = r.data || r; return d.colors && d.colors.length === 16384 ? canvasOf(mapPixels(d.colors), 128, 128) : null; }
-    const s = R.pics.sizes[id], names = [s && s[2], id].filter(Boolean); for (const n of names) for (const p of [w.art, ...packs.slice().reverse()]) if (p && p.paint && p.paint[n]) return createImageBitmap(new Blob([p.paint[n]], { type: 'image/png' })); return null;
+    const s = R.pics.sizes[id], names = [s && s[2], id].filter(Boolean); for (const n of names) for (const p of [w.art, ...stack().slice().reverse()]) if (p && p.paint && p.paint[n]) return createImageBitmap(new Blob([p.paint[n]], { type: 'image/png' })); return null;
   };
   function placePictures(w, r) { w.tiles = new Map([...(w.tiles || []), ...r.tiles]); for (const d of w.dims) d.pics = (d.pics || []).filter((p) => !r.tiles.has(p.src)).concat(r.pics.filter((p) => p.world === d.folder || (w.dims.length === 1 && r.pics.every((q) => q.world !== d.folder)))); w.pictures = r.images; w.placed = null; }
   function placeHomes(w, list) { let n = 0; for (const h of list) { const d = w.dims.find((q) => q.folder === h.world) || (w.dims.length === 1 && !w.dims[0].nether && !w.dims[0].end && !/_(nether|the_end)$/.test(h.world) ? w.dims[0] : null); if (!d || w.wps.some((q) => q.home === h.name && q.owner === h.owner && q.pos.join() === h.pos.join())) continue; w.wps.push({ name: h.name, home: h.name, owner: h.owner, pos: h.pos, dim: d.nether ? 'minecraft:the_nether' : d.end ? 'minecraft:the_end' : 'minecraft:overworld', color: h.owner ? '#a8d659' : '#ffd45e' }); n++; } return n; }
@@ -292,7 +295,7 @@ function startApp() {
     try { const r = await readWaypoints(all, w.folder || ''); w.wps = r.list; w.wpFiles = r.files; } catch (e) { console.warn(e); }
     try { placeHomes(w, await readHomes(all.filter((e) => e.path.startsWith(up + 'plugins/')))); } catch (e) { console.warn(e); }
     w.art = { paint: {}, psize: {} }; const pre = w.root ? w.root + '/' : ''; for (const e of all) if (e.path.startsWith(pre + 'datapacks/')) { if (/\.zip$/i.test(e.path)) { if (e.size < 6e7 && e.file) for (const z of await openZip(e.file).catch(() => [])) await paintEntry(w.art, z); } else await paintEntry(w.art, e); }
-    if (w.resources && w.resources.file && w.resources.size < 3e8) for (const z of await openZip(w.resources.file).catch(() => [])) await paintEntry(w.art, z); R.pics.sizes = Object.assign({}, PAINTINGS, ...packs.map((p) => p.psize || {}), w.art.psize);
+    if (w.resources && w.resources.file && w.resources.size < 3e8) for (const z of await openZip(w.resources.file).catch(() => [])) await paintEntry(w.art, z); R.pics.sizes = Object.assign({}, PAINTINGS, ...stack().map((p) => p.psize || {}), w.art.psize);
   }
   /** Files added by hand while a world is open. True when something in them was usable. */
   async function addExtras(entries) {
@@ -346,17 +349,18 @@ function startApp() {
     }
     box.replaceChildren(c);
   }
-  /** Looks through every chunk of every dimension for maps in frames and paintings, whenever the workers have no terrain to load. */
-  async function scanHung(w, everything) {
-    if (w.scan && !(everything && w.scan.left)) return; const run = ++scanRun, jobs = [], size = (l) => l.reduce((a, r) => a + r.e.size, 0), cell = (r) => (q) => q.x >> 5 === r.x && q.z >> 5 === r.z, region = (d, l, mcc) => l.map((r) => ({ d, r, mcc: (mcc || []).filter(cell(r)) }));
-    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc)); }
+  /** Reads every chunk of every dimension once, whenever the workers have no terrain to load: pictures, items, mobs, structures, portals and time spent. */
+  async function surveyWorld(w, everything) {
+    if (w.scan && !(everything && w.scan.left)) return; const run = ++scanRun, jobs = [], size = (l) => l.reduce((a, r) => a + r.e.size, 0), cell = (r) => (q) => q.x >> 5 === r.x && q.z >> 5 === r.z, region = (d, l, mcc, ents) => l.map((r) => ({ d, r, ents, mcc: (mcc || []).filter(cell(r)) }));
+    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; d.survey = { boxes: [], mobs: [], starts: [], portals: [], heat: [] }; if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc, true)); }
+    if (first && (w.features || []).length) for (const d of w.dims) { const own = w.features.filter((e) => e.path === [w.root, d.key, 'data', e.path.split('/').pop()].filter(Boolean).join('/')); if (own.length) d.survey.starts.push(...(await oldStructures(own))); }
     const go = everything || terrain < 1.5e9; if (go) for (const d of w.dims) if (d.kind === 'region') jobs.push(...region(d, d.regions, d.mcc)); else if (d.kind === 'alpha') for (let i = 0; i < d.alpha.length; i += 64) jobs.push({ d, alpha: d.alpha.slice(i, i + 64) });
-    const sc = (w.scan = { on: jobs.length > 0, done: 0, total: jobs.length, bad: first ? 0 : w.scan.bad, left: go ? 0 : terrain }); let next = 0, shown = 0; const live = () => run === scanRun && w === world;
-    const refresh = () => { w.placed = null; mapDirty = true; picsUI(); touch(); }, one = async (wk, j, m) => { while (live() && (view === 'map' ? mapLeft : pending)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'hang', ...m }).catch(() => ({ pics: [], bad: 1 })); if (!live()) return; j.d.hung.push(...r.pics); sc.bad += r.bad; };
-    refresh(); await Promise.all(workers.map(async (wk) => { while (live() && next < jobs.length) { const j = jobs[next++]; if (j.alpha) await one(wk, j, { alpha: j.alpha }); else for (let k = 0; k < 1024 && live(); k += 64) await one(wk, j, { r: j.r, mcc: j.mcc, from: k, to: k + 64 }); if (!live()) return; sc.done++; if (performance.now() - shown > 700) { shown = performance.now(); refresh(); } } }));
-    if (live()) { sc.on = false; refresh(); } else if (sc.on) w.scan = null; // another world was opened part-way: start over next time
+    const sc = (w.scan = { on: jobs.length > 0, done: 0, total: jobs.length, bad: first ? 0 : w.scan.bad, left: go ? 0 : terrain }); let next = 0, shown = 0, pics = 0; const live = () => run === scanRun && w === world, add = (to, l) => { for (const x of l) to.push(x); };
+    const refresh = (end) => { if (pics !== (pics = w.dims.reduce((a, d) => a + (d.hung || []).length, 0)) || end) { w.placed = null; mapDirty = true; touch(); } picsUI(); T.surveyed(end); }, one = async (wk, j, m) => { while (live() && ((view === 'map' ? mapLeft : pending) || T.busy)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'survey', ...m }).catch(() => null); if (!live()) return; if (!r) { sc.bad++; return; } sc.bad += r.bad; add(j.d.hung, r.pics); for (const k of ['boxes', 'mobs', 'starts', 'portals', 'heat']) add(j.d.survey[k], r[k]); if (r.portals.length) j.d.survey.gates = null; };
+    refresh(true); await Promise.all(workers.map(async (wk) => { while (live() && next < jobs.length) { const j = jobs[next++]; if (j.alpha) await one(wk, j, { alpha: j.alpha }); else for (let k = 0; k < 1024 && live(); k += 32) await one(wk, j, { r: j.r, mcc: j.mcc, ents: j.ents, from: k, to: k + 32 }); if (!live()) return; sc.done++; if (performance.now() - shown > 700) { shown = performance.now(); refresh(); } } }));
+    if (live()) { sc.on = false; refresh(true); } else if (sc.on) w.scan = null; // another world was opened part-way: start over next time
   }
-  $('picAll').onclick = () => scanHung(world, true);
+  $('picAll').onclick = () => surveyWorld(world, true);
   /** Stands in front of a picture, as far back as it needs or as the room allows. */
   async function goPicture(p) {
     if (p.d !== dim) await openDim(p.d); if (view === 'map') setView('3d'); if (S.slice <= p.at[1] + p.size[1] / 2) setSlice(1e6);
@@ -372,10 +376,10 @@ function startApp() {
   }
   const markEls = [];
   function drawMarks() {
-    const show = view === '3d' && world ? [...(plOn ? places().map((p) => ({ ...p, color: p.spawn ? '#10b981' : '#f0b75c' })) : []), ...(wpOn ? waypoints() : [])].map((w) => [w, Math.hypot(w.pos[0] + 0.5 - cam.x, (w.pos[1] ?? 70) + 1.5 - cam.y, w.pos[2] + 0.5 - cam.z)]).sort((a, b) => a[1] - b[1]).slice(0, 60) : [], m = R.vp; let n = 0;
+    const show = view === '3d' && world ? [...(plOn ? places().map((p) => ({ ...p, color: p.spawn ? '#10b981' : '#f0b75c' })) : []), ...(wpOn ? T.bookmarks().concat(waypoints()) : []), ...T.marks()].map((w) => [w, Math.hypot(w.pos[0] + 0.5 - cam.x, (w.pos[1] ?? 70) + 1.5 - cam.y, w.pos[2] + 0.5 - cam.z)]).sort((a, b) => a[1] - b[1]).slice(0, 60) : [], m = R.vp, taken = []; let n = 0;
     for (const [w, d] of show) {
       const x = w.pos[0] + 0.5 - cam.x, y = (w.pos[1] ?? 70) + 1.5 - cam.y, z = w.pos[2] + 0.5 - cam.z, q = m[3] * x + m[7] * y + m[11] * z + m[15]; if (q <= 0.1) continue; const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / q + 1) * vw() / 2, sy = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / q) * innerHeight / 2; if (sx < 4 || sx > vw() + 20 || sy < 68 || sy > innerHeight + 20) continue; // the header would cover the top
-      let e = markEls[n]; if (!e) { e = markEls[n] = el('div', {}, el('i'), el('b'), el('span')); $('marks').append(e); } e.hidden = false; e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-6px,-50%)`; e.style.opacity = d > 1500 ? 0.55 : 1; e.children[0].style.background = w.color; if (e.children[1].textContent !== w.name) e.children[1].textContent = w.name; e.children[2].textContent = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; n++;
+      let e = markEls[n]; if (!e) { e = markEls[n] = el('div', {}, el('i'), el('b'), el('span')); $('marks').append(e); } e.hidden = false; e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-6px,-50%)`; e.style.opacity = d > 1500 ? 0.55 : 1; e.children[0].style.background = w.color; if (e.children[1].textContent !== w.name) e.children[1].textContent = w.name; e.children[2].textContent = d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; const wide = w.name.length * 7.6 + 66, clash = taken.some(([a, b, c]) => Math.abs(b - sy) < 17 && sx < a + c && a < sx + wide); e.classList.toggle('bare', clash); if (!clash) taken.push([sx, sy, wide]); n++; // the nearest one keeps its name
     }
     for (; n < markEls.length; n++) markEls[n].hidden = true;
   }
@@ -383,12 +387,15 @@ function startApp() {
   // ---- player statistics ----
   function peopleUI() {
     const l = (world && world.info.people) || [], at = (p) => p.pos && world.dims.find((d) => dimMatches(p.dim, d)); tabs(); 
-    $('people').replaceChildren(...l.slice(0, 500).map((p) => { const d = at(p), f = known[p.uuid] && known[p.uuid].face; return row({ icon: f ? el('img', { src: f, alt: '' }) : el('span', { className: 'noface' }), name: p.name, sub: !p.pos ? 'No saved position' : d === dim ? spot(p.pos) : `${d ? d.label : 'Another dimension'}, ${spot(p.pos)}`, title: d ? `Go to ${p.name}` : p.name, go: d ? async () => { away(); if (d !== dim) await openDim(d); if (view === 'map') setView('3d'); flyTo(...p.pos.map(Math.floor)); } : null, extra: p.stats ? tool('chart', `Statistics for ${p.name}`, () => openStats(p)) : null }); }));
+    $('people').replaceChildren(...l.slice(0, 500).map((p) => { const d = at(p), f = known[p.uuid] && known[p.uuid].face; return row({ icon: f ? el('img', { src: f, alt: '' }) : el('span', { className: 'noface' }), name: p.name, sub: !p.pos ? 'No saved position' : d === dim ? spot(p.pos) : `${d ? d.label : 'Another dimension'}, ${spot(p.pos)}`, title: d ? `Go to ${p.name}` : p.name, go: d ? async () => { away(); if (d !== dim) await openDim(d); if (view === 'map') setView('3d'); flyTo(...p.pos.map(Math.floor)); } : null, extra: [p.inv ? tool('bag', `Inventory of ${p.name}`, () => openPlayer(p, 'inv')) : null, p.stats ? tool('chart', `Statistics for ${p.name}`, () => openPlayer(p, 'stats')) : null].filter(Boolean) }); }));
   }
   const num = (v) => Number(v).toLocaleString(), ticks = (t) => { const m = Math.floor(t / 1200), h = Math.floor(m / 60); return h ? `${num(h)} h ${m % 60} min` : m ? `${m} min` : `${Math.floor(t / 20)} s`; }, far = (cm) => (cm >= 1e5 ? `${(cm / 1e5).toLocaleString(undefined, { maximumFractionDigits: 1 })} km` : `${num(Math.round(cm / 100))} m`), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-  async function openStats(p) {
-    const w = world, dlg = $('stats'), have = w.info.people.filter((q) => q.stats), face = known[p.uuid] && known[p.uuid].face; $('stName').textContent = p.name; $('stFace').hidden = !face; if (face) $('stFace').src = face;
-    $('stWho').hidden = have.length < 2; $('stWho').replaceChildren(...have.map((q, i) => el('option', { value: i, textContent: q.name, selected: q === p }))); $('stWho').onchange = (e) => openStats(have[e.target.value]); if (!dlg.open) dlg.showModal();
+  let shows = 'inv'; $('stView').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) openPlayer(openPlayer.now, b.dataset.view); };
+  /** One player's window: what they carry, or their statistics. */
+  async function openPlayer(p, what = shows) {
+    if (what === 'stats' && !p.stats) what = 'inv'; if (what === 'inv' && !p.inv && p.stats) what = 'stats'; shows = what; openPlayer.now = p; for (const b of $('stView').children) { b.setAttribute('aria-pressed', b.dataset.view === what); b.disabled = b.dataset.view === 'inv' ? !p.inv : !p.stats; }
+    const w = world, dlg = $('stats'), have = w.info.people.filter((q) => q.stats || q.inv), face = known[p.uuid] && known[p.uuid].face; $('stName').textContent = p.name; $('stFace').hidden = !face; if (face) $('stFace').src = face;
+    $('stWho').hidden = have.length < 2; $('stWho').replaceChildren(...have.map((q, i) => el('option', { value: i, textContent: q.name, selected: q === p }))); $('stWho').onchange = (e) => openPlayer(have[e.target.value]); if (!dlg.open) dlg.showModal(); $('stBody').classList.toggle('one', what === 'inv'); if (what === 'inv') return $('stBody').replaceChildren(T.inventory(p));
     let s, adv = null; try { s = parseStats(JSON.parse(TD.decode(await readEntry(p.stats)))); } catch (e) { $('stBody').replaceChildren(el('div', { textContent: 'This statistics file could not be read.' })); return; }
     if (p.adv) try { const a = JSON.parse(TD.decode(await readEntry(p.adv))); adv = Object.entries(a).filter(([k, v]) => !/recipes\//.test(k) && v && v.done).length; } catch (e) {}
     const c = s.custom, isTime = (k) => /^(play_time|time_since|total_world_time|sneak_time)/.test(k), isWay = (k) => /_one_cm$/.test(k), isDmg = (k) => /^damage_/.test(k), fight = /^(mob_kills|player_kills|deaths|damage_|raid_|target_hit)/, name = (k) => pretty(k.replace(/_one_cm$/, '').replace(/^play_time$/, 'time_played')), val = (k, v) => (isTime(k) ? ticks(v) : isWay(k) ? far(v) : isDmg(k) ? `${num(Math.round(v / 20))} hearts` : num(v));
@@ -402,24 +409,39 @@ function startApp() {
   }
   $('stClose').onclick = () => $('stats').close(); $('stats').onclick = (e) => { if (e.target === $('stats')) $('stats').close(); };
 
+  // ---- everything in tools.js ----
+  const A = {
+    $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p) => api(p), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
+    refresh: () => { if ($('stats').open && shows === 'inv' && openPlayer.now) openPlayer(openPlayer.now, 'inv'); T.findUI(true); }, drawing: () => (view === 'map' ? mapLeft : pending) > 0, redraw: () => { mapDirty = true; }, surveyAll: () => surveyWorld(world, true), setBase: (b, n) => { base = b; if (n !== undefined) note = n; }, layer: (l) => (l < PATTERNS.length ? { size: 16, px: R.proc[l] } : { size: look.size, px: look.list[l - PATTERNS.length] }),
+    indexAll: async (x0, z0, x1, z1) => { if (dim.kind === 'region') await Promise.all([...regionIdx].filter(([, r]) => !r.bits && r.x * 512 <= x1 && r.x * 512 + 511 >= x0 && r.z * 512 <= z1 && r.z * 512 + 511 >= z0).map(([k, r]) => loadIndex(k, r))); },
+    get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; },
+  };
+  let openId = null, mine = [], packs = []; const T = startTools(A);
+
   // ---- opening worlds ----
   const status = (m, err) => { $('startMsg').textContent = m; $('startMsg').className = err ? 'err' : m.endsWith('…') ? 'on' : ''; if (!world) return; opening = !err && m.endsWith('…') ? m : ''; hudBusy(); if (m && !opening && $('start').hidden) toast(m, !err); };
   function fromFiles(list) { return [...list].map((f) => ({ path: cleanPath(f.fullPath || f.webkitRelativePath || f.name), size: f.size, file: f })); }
   // ---- the desktop app: it lists worlds and reads files, and everything else works as in a browser ----
-  const inApp = location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api = async (p) => { const r = await fetch('/api/' + p); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
+  const inApp = A.inApp, api = async (p) => { const r = await fetch('/api/' + p); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The app did not answer'); return r.json(); };
   const diskEntries = (l) => l.entries.map(([path, size]) => ({ path, size, file: { url: `${location.origin}/api/file/${l.key}/${path.split('/').map(encodeURIComponent).join('/')}`, at: 0, size } }));
-  let openId = null, mine = [], search = {}, showHidden = false, polling = false; const levels = new Map(); // level.dat facts by world and save time
+  let search = {}, showHidden = false, polling = false; const levels = new Map(); // level.dat facts by world and save time
+  const fact = (w) => levels.get(w.id + w.modified) || {}, title = (w) => fact(w).title || w.name, pins = new Set(T.store.get('mcwv-pins', [])), unfolded = new Set(), groupKey = (w) => (w && fact(w).seed ? fact(w).seed + '|' + title(w) : null);
+  /** Copies and backups of one world share its seed and name. They sit under the newest one that is not in a backup folder. */
   function mineUI() {
-    const q = $('mineq').value.trim().toLowerCase(), fact = (w) => levels.get(w.id + w.modified) || {}, hidden = mine.filter((w) => w.hidden).length; if (!hidden) showHidden = false;
-    const l = mine.filter((w) => w.hidden === showHidden && `${fact(w).title || ''} ${w.name} ${w.source} ${fact(w).version || ''} ${w.path}`.toLowerCase().includes(q)), key = JSON.stringify([l.map((w) => [w.id, w.modified, fact(w).title]), showHidden, openId, search.on && !mine.length]);
-    $('mine').hidden = !inApp; $('mineq').hidden = mine.length < 7; const count = `${l.length.toLocaleString()} ${showHidden ? 'hidden ' : ''}world${l.length === 1 ? '' : 's'}`;
+    const q = $('mineq').value.trim().toLowerCase(), hidden = mine.filter((w) => w.hidden).length; if (!hidden) showHidden = false;
+    const l = mine.filter((w) => w.hidden === showHidden && `${fact(w).title || ''} ${w.name} ${w.source} ${fact(w).version || ''} ${w.path}`.toLowerCase().includes(q)), key = JSON.stringify([l.map((w) => [w.id, w.modified, fact(w).title, fact(w).seed]), showHidden, openId, search.on && !mine.length, [...pins], [...unfolded]]);
+    const by = new Map(); for (const w of l) { const k = groupKey(w) || w.id; by.has(k) ? by.get(k).push(w) : by.set(k, [w]); } const groups = [...by].map(([k, g]) => { const top = g.find((w) => pins.has(w.id)) || g.find((w) => !/backup|staging/i.test(w.path)) || g[0]; return { k, top, rest: g.filter((w) => w !== top) }; });
+    $('mine').hidden = !inApp; $('mineq').hidden = mine.length < 7; const count = `${groups.length.toLocaleString()} ${showHidden ? 'hidden ' : ''}world${groups.length === 1 ? '' : 's'}${groups.length < l.length ? ` and ${l.length - groups.length} cop${l.length - groups.length === 1 ? 'y' : 'ies'}` : ''}`;
     $('mineMsg').textContent = search.on ? `${count} so far. Searching your drives, ${search.checked.toLocaleString()} folders checked.` : l.length || mine.length ? count : 'No worlds found on your drives.'; $('mineHidden').hidden = !hidden; $('mineHidden').textContent = showHidden ? 'Back to the list' : `Show ${hidden} hidden`;
     if (mineUI.key === key) return; mineUI.key = key; // leave the rows alone while nothing changed, or a click could land on a row that was just replaced
-    const top = $('mineList').scrollTop; $('mineList').replaceChildren(...l.map((w) => { const r = row({ icon: w.icon ? el('img', { src: '/api/icon/' + w.id, alt: '', loading: 'lazy' }) : el('span', { className: 'noface' }), name: fact(w).title || w.name, sub: [fact(w).version, w.source].filter(Boolean).join(', '), at: w.modified ? new Date(w.modified).toLocaleDateString() : '', title: w.path, go: () => openMine(w), extra: tool(w.hidden ? 'show' : 'hide', w.hidden ? 'Put back in the list' : 'Hide from this list. Nothing is deleted.', async () => { await api((w.hidden ? 'show/' : 'hide/') + w.id).catch((e) => toast(e.message)); listMine(); }) }); if (w.id === openId) r.classList.add('now'); return r; }), ...(search.on && !mine.length ? [180, 130, 210].map((n) => el('div', { className: 'skel' }, el('i'), el('i', { style: `width:${n}px` }))) : [])); $('mineList').scrollTop = top;
+    const line = (w, g, copy) => { const on = pins.has(w.id), more = !copy && g.rest.length, open = unfolded.has(g.k), pin = tool('star', on ? 'Unpin' : 'Pin to the top', () => { on ? pins.delete(w.id) : pins.add(w.id); T.store.set('mcwv-pins', [...pins]); mineUI(); }), fold = more ? tool('copies', open ? 'Hide the copies' : `Show ${more} cop${more === 1 ? 'y' : 'ies'}`, () => { open ? unfolded.delete(g.k) : unfolded.add(g.k); mineUI(); }) : null; pin.classList.toggle('on', on); if (fold) { fold.classList.add('keep'); fold.setAttribute('aria-expanded', open); }
+      const r = row({ icon: w.icon ? el('img', { src: '/api/icon/' + w.id, alt: '', loading: 'lazy' }) : el('span', { className: 'noface' }), name: title(w), sub: [fact(w).version, w.source, copy && /backup/i.test(w.path) ? 'backup' : null].filter(Boolean).join(', '), at: w.modified ? new Date(w.modified).toLocaleDateString() : '', title: w.path, go: () => openMine(w), extra: [fold, pin, tool(w.hidden ? 'show' : 'hide', w.hidden ? 'Put back in the list' : 'Hide from this list. Nothing is deleted.', async () => { await api((w.hidden ? 'show/' : 'hide/') + w.id).catch((e) => toast(e.message)); listMine(); })].filter(Boolean) }); if (w.id === openId) r.classList.add('now'); if (copy) r.classList.add('copy'); return r; };
+    const rows = (gs) => gs.flatMap((g) => [line(g.top, g), ...(unfolded.has(g.k) ? g.rest.map((w) => line(w, g, true)) : [])]), up = groups.filter((g) => pins.has(g.top.id)), down = groups.filter((g) => !pins.has(g.top.id));
+    const top = $('mineList').scrollTop; $('mineList').replaceChildren(...(up.length ? [heading('Pinned', up.length), ...rows(up), ...(down.length ? [heading('All worlds', down.length)] : [])] : []), ...rows(down), ...(search.on && !mine.length ? [180, 130, 210].map((n) => el('div', { className: 'skel' }, el('i'), el('i', { style: `width:${n}px` }))) : [])); $('mineList').scrollTop = top;
   }
   async function listMine() {
     const r = await api('worlds'); mine = r.worlds; search = { on: r.searching, checked: r.checked }; mineUI(); const l = mine.filter((w) => !levels.has(w.id + w.modified)); let next = 0;
-    await Promise.all([0, 1, 2, 3].map(async () => { while (next < l.length) { const w = l[next++], f = {}; levels.set(w.id + w.modified, f); try { const b = await fetch('/api/level/' + w.id), d = NBT.parse(await autoInflate(new Uint8Array(await b.arrayBuffer()))).Data; f.title = d.LevelName; f.version = d.Version && d.Version.Name; } catch (e) { /* the folder name will do */ } } })); if (l.length) mineUI();
+    await Promise.all([0, 1, 2, 3].map(async () => { while (next < l.length) { const w = l[next++], f = {}; levels.set(w.id + w.modified, f); try { const b = await fetch('/api/level/' + w.id), d = NBT.parse(await autoInflate(new Uint8Array(await b.arrayBuffer()))).Data; f.title = d.LevelName; f.version = d.Version && d.Version.Name; const seed = d.WorldGenSettings ? d.WorldGenSettings.seed : d.RandomSeed; if (seed !== undefined) f.seed = String(seed); else { const g = await fetch('/api/seed/' + w.id); if (g.ok) { const r = NBT.parse(await autoInflate(new Uint8Array(await g.arrayBuffer()))); f.seed = String((r.data || r).seed ?? ''); } } } catch (e) { /* the folder name will do */ } } })); if (l.length) mineUI();
     if (search.on && !polling) { polling = true; setTimeout(() => { polling = false; listMine().catch(() => {}); }, 1000); }
   }
   $('mineHidden').onclick = () => { showHidden = !showHidden; mineUI(); $('mineList').scrollTop = 0; }; $('mineq').oninput = mineUI;
@@ -451,11 +473,11 @@ function startApp() {
     } catch (e) { console.error(e); if (!world) showStart(); status(e.message || String(e), true); }
   }
   async function openWorld(w, id = null) {
-    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; mineUI(); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
+    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; T.world(); looked.clear(); mineUI(); T.textures(w, id); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
     $('start').hidden = true; for (const i of ['bar', 'panel', 'pill']) $(i).hidden = false; if (smallScreen()) drawer(false); let seen = smallScreen(); try { seen ||= localStorage.getItem('mcwv-help') === 'seen'; } catch (e) {} helpUI(!seen);
     const i = w.info; $('wname').textContent = i.name; $('wsub').textContent = [i.version && (/^\d/.test(i.version) ? 'Java ' + i.version : i.version), i.mode].filter(Boolean).join(', ') || w.dims[0].format;
     $('wicon').hidden = true; if (w.icon) readEntry(w.icon).then((b) => { $('wicon').src = URL.createObjectURL(new Blob([b], { type: 'image/png' })); $('wicon').hidden = false; }).catch(() => {});
-    dimsUI(w); if (i.warning) toast(i.warning); await openDim(w.dims[0]); status(''); scanHung(w).catch((e) => console.warn('picture search', e));
+    dimsUI(w); if (i.warning) toast(i.warning); const last = T.resume(w); await openDim(last ? w.dims.find((d) => d.label === last.dim) : w.dims[0], last); T.ready(); status(''); surveyWorld(w).catch((e) => console.warn('survey', e));
   }
   /** The three usual dimensions are always there, greyed out when this world has none. Others go in a menu. */
   function dimsUI(w) {
@@ -463,15 +485,17 @@ function startApp() {
     $('dims').replaceChildren(...(usual ? three.map(([l, t, ic]) => btn(t, ic, w.dims.find((d) => d.label === l))) : rest.length ? [] : w.dims.map((d) => btn(d.label, 'overworld', d))));
     if (rest.length) { const m = el('select', { ariaLabel: 'Other dimensions' }, el('option', { value: '', textContent: usual ? `${rest.length} more` : 'Dimension', disabled: true, hidden: true }), ...rest.map((d, i) => el('option', { value: i, textContent: d.label }))); m.rest = rest; m.onchange = () => { m.blur(); openDim(rest[m.value]); }; $('dims').append(m); }
   }
-  async function openDim(d) {
+  /** last: the view to go back to, instead of the usual starting point. */
+  async function openDim(d, last) {
     epoch++; gen++; dim = d; R.clear(); chunks.clear(); tiles = new Map(); mapGen++; meshErrors = 0; pending = 0; select(null); if (!d.noSky) ground = 64; touch(); $('found').replaceChildren();
     if (world) d.modIds = world.info.modIds; if (d.kind !== 'region' && d.kind !== 'alpha') d.regions = [];
     regionIdx = new Map((d.regions || []).map((r) => [r.x + ',' + r.z, { x: r.x, z: r.z }])); alphaSet = d.kind === 'alpha' ? new Set(d.alpha.map((r) => r.x + ',' + r.z)) : null;
     const rs = new Map(), add = (cx, cz) => rs.set((cx >> 5) + ',' + (cz >> 5), { x: cx >> 5, z: cz >> 5 }); if (d.kind === 'alpha') d.alpha.forEach((r) => add(r.x, r.z)); else if (d.kind === 'flat') for (let x = 0; x * 512 < d.w; x++) for (let z = 0; z * 512 < d.l; z++) add(x * 32, z * 32); else if (d.kind === 'demo') for (const x of [-9, 9]) for (const z of [-9, 9]) add(x, z); bounds = { regs: [...rs.values()] };
     for (const b of $('dims').children) if (b.rest) { const i = b.rest.indexOf(d); b.value = i < 0 ? '' : i; b.className = i < 0 ? '' : 'on'; } else b.setAttribute('aria-pressed', b.dim === d); plates = []; cur.p = cur.info = null; cur.key = '';
     S.slice = d.nether ? 100 : 1e6; const ep = epoch; await all({ op: 'open', dim: { kind: d.kind, regions: d.regions, mcc: d.mcc, alpha: d.alpha, entities: d.entities, entMcc: d.entMcc, pics: d.pics, noSky: d.noSky, nether: d.nether, end: d.end, w: d.w, h: d.h, l: d.l, blocks: d.blocks, data: d.data, indev: d.indev, modIds: d.modIds } }); if (ep !== epoch) return;
-    if (!world) return schedule(); syncUI(); info(); peopleUI(); wpUI(); if (!looking) whoUI(); lookUp();
-    const ps = places(), p = ps.find((x) => !x.spawn) || ps[0], want = p ? p.pos : [8, 0, 8], [x, z] = await nearestChunk(Math.floor(want[0]), Math.floor(want[2])); if (ep !== epoch) return;
+    if (!world) return schedule(); syncUI(); info(); peopleUI(); wpUI(); T.dim(); if (!looking) whoUI(); lookUp();
+    const ps = places(), p = ps.find((x) => !x.spawn) || ps[0], want = p ? p.pos : [8, 0, 8], [x, z] = last ? [0, 0] : await nearestChunk(Math.floor(want[0]), Math.floor(want[2])); if (ep !== epoch) return;
+    if (last) { T.settle(last); const t = await call(ownerOf(cam.x >> 4, cam.z >> 4), { op: 'column', x: Math.floor(cam.x), z: Math.floor(cam.z), sliceY: S.slice }).catch(() => null); if (ep === epoch) { if (t) ground = t.y; pill(); ask(); } return; }
     cam.yaw = 0.7; await flyTo(x, d.nether ? (p ? Math.min(90, p.pos[1]) : 60) : null, z); if (ep !== epoch) return; M.s = 1; mapMoved(); schedule(); pill(); ask();
   }
   const device = R.device.replace(/^ANGLE \([^,]*, */, '').replace(/ \(0x.*| Direct3D.*|, .*|\)$/g, '').trim(); if (R.soft) $('slow').hidden = false;
@@ -492,7 +516,7 @@ function startApp() {
   $('v3d').onclick = () => setView('3d'); $('vmap').onclick = () => setView('map');
   let tab = 'inspect';
   function tabs(t) { if (t) tab = t; const has = !!(world && (world.info.people || []).length); if (tab === 'people' && !has) tab = 'inspect'; for (const b of $('tabs').children) { const k = b.dataset.tab; b.hidden = k === 'people' && !has; b.setAttribute('aria-pressed', k === tab); $('t-' + k).hidden = k !== tab; } }
-  $('tabs').onclick = (e) => { const b = e.target.closest('button'), t = b && b.dataset.tab; if (t) { tabs(t); $('t-' + t).scrollTop = 0; inspectUI(); } };
+  $('tabs').onclick = (e) => { const b = e.target.closest('button'), t = b && b.dataset.tab; if (t) { tabs(t); $('t-' + t).scrollTop = 0; inspectUI(); if (t === 'find') T.findUI(true); if (t === 'world' && world) T.worldTab(); } };
   /** The inspector floats over the view. The picture keeps its middle in the part that stays free. */
   let open = true; function drawer(on) { open = on; $('panel').classList.toggle('shut', !on); $('ptoggle').setAttribute('aria-expanded', on); touch(); mapMoved(); inspectUI(); }
   $('ptoggle').onclick = () => drawer(!open); $('selClose').onclick = () => select(null);
@@ -504,54 +528,56 @@ function startApp() {
   $('worldBtn').onclick = () => worldMenu($('worldMenu').hidden); $('closeStart').onclick = () => { $('start').hidden = true; };
   addEventListener('pointerdown', (e) => { if (!$('worldMenu').hidden && !e.target.closest('#worldMenu,#worldBtn,#tip')) worldMenu(false); }, true); $('worldMenu').addEventListener('keydown', (e) => { if (e.key === 'Escape') { worldMenu(false); $('worldBtn').focus(); } });
   // ---- tooltips ----
-  let tipT; const tipFor = (b) => { clearTimeout(tipT); if (!b) { $('tip').hidden = true; return; } tipT = setTimeout(() => { if (!b.isConnected) return; const t = $('tip'), r = b.getBoundingClientRect(); t.replaceChildren(b.dataset.tip, ...(b.dataset.key ? [el('kbd', { textContent: b.dataset.key })] : [])); t.hidden = false; const w = t.offsetWidth, h = t.offsetHeight, y = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8; t.style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px,${y}px)`; }, 350); };
+  let tipT; const tipFor = (b) => { clearTimeout(tipT); if (!b) { $('tip').hidden = true; if ($('tip').hidePopover) $('tip').hidePopover(); return; } tipT = setTimeout(() => { if (!b.isConnected) return; const t = $('tip'), r = b.getBoundingClientRect(); t.replaceChildren(b.dataset.tip, ...(b.dataset.key ? [el('kbd', { textContent: b.dataset.key })] : [])); t.hidden = false; if (t.showPopover) { t.hidePopover(); t.showPopover(); } const w = t.offsetWidth, h = t.offsetHeight, y = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8; t.style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px,${y}px)`; }, 350); };
   for (const [on, off] of [['pointerover', 'pointerout'], ['focusin', 'focusout']]) { addEventListener(on, (e) => { const b = e.target.closest && e.target.closest('[data-tip]'); if (b && (on === 'pointerover' || b.matches(':focus-visible'))) tipFor(b); }); addEventListener(off, () => tipFor(null)); } addEventListener('pointerdown', () => tipFor(null), true);
   $('goto').onsubmit = async (e) => { e.preventDefault(); const n = ($('gotoIn').value.match(/-?\d+(\.\d+)?/g) || []).map((v) => Math.floor(+v)); if (n.length < 2) return toast('Type two numbers (x z) or three (x y z).'); const [x, y, z] = n.length === 2 ? [n[0], null, n[1]] : n; const [a, b] = await nearestChunk(x, z); if (a !== x || b !== z) toast(`Nothing has been generated at ${x} ${z}. Going to the closest chunk instead.`); flyTo(a, a === x && b === z ? y : null, b); };
   $('shot').onclick = () => { if (view === '3d') { gl.width = Math.round(vw() * dpr()); gl.height = Math.round(innerHeight * dpr()); R.setCamera(cam, gl.width / gl.height, Math.max(400, S.dist * 24 + Math.abs(cam.y - 60) * 1.5)); R.render(env(), sel); touch(); } else { const i = inset; inset = 0; mapDirty = true; drawMap(); inset = i; mapDirty = true; } (view === '3d' ? gl : mc).toBlob((b) => { const a = el('a', { href: URL.createObjectURL(b), download: `${(world.info.name || 'world').replace(/[^\w -]/g, '')}-${view}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); };
   let findRun = 0;
   $('find').onsubmit = async (e) => {
-    e.preventDefault(); const text = $('findIn').value.trim().toLowerCase().replace(/^minecraft:/, '').replace(/ /g, '_'); if (!text) return; const run = ++findRun, ep = epoch, cx0 = Math.floor((view === 'map' ? M.x : cam.x) / 16), cz0 = Math.floor((view === 'map' ? M.z : cam.z) / 16), hits = []; let seen = 0, next = 0; const order = []; for (let z = -32; z <= 32; z++) for (let x = -32; x <= 32; x++) order.push([cx0 + x, cz0 + z, x * x + z * z]); order.sort((a, b) => a[2] - b[2]);
+    e.preventDefault(); if (T.kind !== 'blocks') return; const text = $('findIn').value.trim().toLowerCase().replace(/^minecraft:/, '').replace(/ /g, '_'); if (!text) return; const run = ++findRun, ep = epoch, cx0 = Math.floor((view === 'map' ? M.x : cam.x) / 16), cz0 = Math.floor((view === 'map' ? M.z : cam.z) / 16), hits = []; let seen = 0, next = 0; const order = []; for (let z = -32; z <= 32; z++) for (let x = -32; x <= 32; x++) order.push([cx0 + x, cz0 + z, x * x + z * z]); order.sort((a, b) => a[2] - b[2]);
     if (dim.kind === 'region') await Promise.all([...regionIdx.entries()].filter(([, r]) => Math.abs(r.x * 32 + 16 - cx0) < 52 && Math.abs(r.z * 32 + 16 - cz0) < 52).map(([k, r]) => loadIndex(k, r)));
-    const lane = async () => { while (next < order.length && hits.length < 200 && run === findRun && ep === epoch) { const [cx, cz] = order[next++]; if (!exists(cx, cz)) continue; seen++; hits.push(...(await call(ownerOf(cx, cz), { op: 'find', cx, cz, q: { text, exact: false }, max: 40 }).catch(() => []))); if (seen % 40 === 0) $('findMsg').textContent = `Searched ${seen} chunks, found ${hits.length}…`; } };
-    $('findMsg').textContent = 'Searching…'; $('found').replaceChildren(); await Promise.all(Array.from({ length: N * 2 }, lane)); if (run !== findRun || ep !== epoch) return;
+    const lane = async () => { while (next < order.length && hits.length < 200 && run === findRun && ep === epoch && T.kind === 'blocks') { const [cx, cz] = order[next++]; if (!exists(cx, cz)) continue; seen++; hits.push(...(await call(ownerOf(cx, cz), { op: 'find', cx, cz, q: { text, exact: false }, max: 40 }).catch(() => []))); if (seen % 40 === 0) $('findMsg').textContent = `Searched ${seen} chunks, found ${hits.length}…`; } };
+    $('findMsg').textContent = 'Searching…'; $('found').replaceChildren(); await Promise.all(Array.from({ length: N * 2 }, lane)); if (run !== findRun || ep !== epoch || T.kind !== 'blocks') return;
     const ox = cx0 * 16 + 8, oz = cz0 * 16 + 8; hits.sort((a, b) => Math.hypot(a[0] - ox, a[2] - oz) - Math.hypot(b[0] - ox, b[2] - oz)); $('findMsg').textContent = hits.length ? `${hits.length >= 200 ? 'First 200' : hits.length} in ${seen} chunks, nearest first.` : `None in the ${seen} chunks around here.`;
-    $('found').replaceChildren(...hits.slice(0, 200).map(([x, y, z, n]) => row({ name: pretty(n), at: `${x} ${y} ${z}`, go: async () => { away(); if (view === 'map') setView('3d'); await flyTo(x, y, z, true); const i = await call(ownerOf(x >> 4, z >> 4), { op: 'block', x, y, z }); select([x, y, z], i, true); } })));
+    T.blocks(hits.slice(0, 200).map(([x, y, z, n]) => ({ d: dim, pos: [x, y, z], name: pretty(n), color: '#5eead4' }))); $('found').replaceChildren(...hits.slice(0, 200).map(([x, y, z, n]) => row({ name: pretty(n), at: `${x} ${y} ${z}`, go: async () => { away(); if (view === 'map') setView('3d'); await flyTo(x, y, z, true); const i = await call(ownerOf(x >> 4, z >> 4), { op: 'block', x, y, z }); select([x, y, z], i, true); } })));
   };
 
   // ---- textures ----
   const idb = (mode, fn) => new Promise((a, b) => { const o = indexedDB.open('mc-world-viewer', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => b(o.error); o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { o.result.close(); a(r && r.result); }; t.onerror = () => b(t.error); }; });
-  let packs = [];
   /** Painting pictures and their sizes, from jars, packs and data packs alike. */
   async function paintEntry(p, e) {
     let m = /(?:^|\/)assets\/([^/]+)\/textures\/painting\/(.+)\.png$/.exec(e.path); const key = () => (m[1] === 'minecraft' ? '' : m[1] + ':') + m[2]; if (m) { p.paint[key()] = await readEntry(e); return true; }
     m = /(?:^|\/)data\/([^/]+)\/painting_variant\/(.+)\.json$/.exec(e.path); if (!m) return false; try { const j = JSON.parse(TD.decode(await readEntry(e))); p.psize[key()] = [j.width, j.height, String(j.asset_id || '').replace(/^minecraft:/, '')]; } catch (_) {} return true;
   }
   async function readPack(file) {
-    const p = { name: file.name, states: {}, models: {}, png: {}, font: null, paint: {}, psize: {}, v: 2 }, jobs = []; let old = false;
+    const p = { name: file.name, states: {}, models: {}, png: {}, font: null, paint: {}, psize: {}, v: 3, file: file.url ? null : file }, jobs = []; let old = false;
     for (const e of await openZip(file)) { if (e.path === 'assets/minecraft/textures/font/ascii.png') { p.font = await readEntry(e).catch(() => null); continue; } if (await paintEntry(p, e)) continue; const m = /^assets\/([^/]+)\/(blockstates|models|textures)\/(.+)\.(json|png)$/.exec(e.path); if (!m) { if (/^assets\/minecraft\/textures\/blocks\//.test(e.path)) old = true; continue; } if (m[1] === 'minecraft' && /^blocks\//.test(m[3])) old = true; const ns = m[1] === 'minecraft' ? '' : m[1] + ':'; if (m[2] === 'blockstates' && m[4] === 'json') jobs.push([p.states, ns + m[3], e]); else if (m[2] === 'models' && m[4] === 'json' && !/^item\//.test(m[3])) jobs.push([p.models, ns + m[3], e]); else if (m[2] === 'textures' && m[4] === 'png' && (/^block\//.test(m[3]) || (ns && !/^(item|gui|entity)\//.test(m[3])))) jobs.push([p.png, ns + m[3], e]); }
     let i = 0, done = 0; const lane = async () => { while (i < jobs.length) { const [o, k, e] = jobs[i++], b = await readEntry(e); o[k] = o === p.png ? b : TD.decode(b); if (++done % 400 === 0) $('packMsg').textContent = `Reading ${file.name}: ${Math.round((done / jobs.length) * 100)}%`; } }; await Promise.all(Array.from({ length: 24 }, lane));
     if (!Object.keys(p.png).length && !Object.keys(p.states).length && !Object.keys(p.paint).length) throw new Error(old ? `${file.name} is from before 1.13. Load a 1.13 or newer client .jar; it also works for older worlds.` : `${file.name} has no block textures in it.`); return p;
   }
+  let base = null, note = '', lazy = false, look = { size: 16, tex: {}, list: [], max: 0 }; // base: the game's .jar, found by the app itself
+  /** Hand-loaded packs go on top of the automatic look. A client .jar loaded by hand replaces it. */
+  const stack = () => (!base || packs.some((p) => p.states.stone && p.v > 2) ? packs : [base, ...packs.filter((p) => !p.states.stone)]);
   async function applyPacks(save) {
-    R.pics.clear(); R.pics.sizes = Object.assign({}, PAINTINGS, ...packs.map((p) => p.psize || {}), (world && world.art && world.art.psize) || {}); if (world) { world.placed = null; picsUI(); }
-    const font = packs.reduce((f, p) => p.font || f, null); R.signs.setFont(font && (await createImageBitmap(new Blob([font], { type: 'image/png' })).catch(() => null)));
-    if (!packs.length) { R.setTextures(16, []); await all({ op: 'pack', pack: null }); }
+    const packs_ = stack(); R.pics.clear(); R.pics.sizes = Object.assign({}, PAINTINGS, ...packs_.map((p) => p.psize || {}), (world && world.art && world.art.psize) || {}); if (world) { world.placed = null; picsUI(); } looked.clear();
+    const font = packs_.reduce((f, p) => p.font || f, null); R.signs.setFont(font && (await createImageBitmap(new Blob([font], { type: 'image/png' })).catch(() => null)));
+    if (!packs_.length) { look = { size: 16, tex: {}, list: [], max: 0 }; R.setTextures(16, []); await all({ op: 'pack', pack: null }); }
     else {
-      const states = {}, models = {}, png = {}; for (const p of packs) { Object.assign(states, p.states); Object.assign(models, p.models); Object.assign(png, p.png); } if (!states.stone && !states.grass_block) throw new Error('Load a Minecraft client .jar first, then add resource packs or mod jars on top.');
+      const states = {}, models = {}, png = {}; for (const p of packs_) { Object.assign(states, p.states); Object.assign(models, p.models); Object.assign(png, p.png); } if (!states.stone && !states.grass_block) throw new Error('Load a Minecraft client .jar first, then add resource packs or mod jars on top.');
       const names = Object.keys(png), imgs = []; let i = 0; const widths = {}; await Promise.all(Array.from({ length: 16 }, async () => { while (i < names.length) { const k = i++; try { imgs[k] = await createImageBitmap(new Blob([png[names[k]]], { type: 'image/png' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); widths[imgs[k].width] = (widths[imgs[k].width] || 0) + 1; } catch (_) {} } }));
-      const common = Math.max(+Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0], ...names.map((n, k) => (/_sign$/.test(n) && imgs[k] && imgs[k].width <= 64 ? imgs[k].width : 0))), size = [16, 32, 64, 128].find((s) => s >= common) || 128, cv = el('canvas', { width: size, height: size }), g = cv.getContext('2d', { willReadFrequently: true }), list = [], tex = {}, max = Math.min(4000, R.maxLayers);
-      for (let k = 0; k < names.length && list.length < max; k++) {
-        const im = imgs[k]; if (!im) continue; let glassy = null; if (im.width > size) { const w = im.width, h = Math.min(w, im.height), c = el('canvas', { width: w, height: h }), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0); const a = q.getImageData(0, 0, w, h).data; let m = 0; for (let j = 3; j < a.length; j += 4) if (a[j] > 8 && a[j] < 250) m++; glassy = m > (w * h) / 20; } // shrinking blurs edges, so judge see-through textures by the original
-        g.clearRect(0, 0, size, size); g.imageSmoothingEnabled = im.width > size; g.drawImage(im, 0, 0, im.width, Math.min(im.width, im.height), 0, 0, size, size); im.close(); const d = g.getImageData(0, 0, size, size).data; let r = 0, gg = 0, b = 0, n = 0, semi = 0, hole = 0;
-        for (let q = 0; q < d.length; q += 4) { const a = d[q + 3]; if (a > 8) { r += d[q]; gg += d[q + 1]; b += d[q + 2]; n++; if (a < 250) semi++; } else hole++; } if (n) for (let q = 0; q < d.length; q += 4) if (d[q + 3] <= 8) { d[q] = r / n; d[q + 1] = gg / n; d[q + 2] = b / n; }
-        tex[names[k]] = [PATTERNS.length + list.length, (!semi && !hole ? 1 : 0) | ((glassy ?? semi > d.length / 4 / 20) ? 2 : 0)]; list.push(d);
-      }
-      R.setTextures(size, list); await all({ op: 'pack', pack: { states, models, tex } });
+      const common = Math.max(+Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0], ...names.map((n, k) => (/_sign$/.test(n) && imgs[k] && imgs[k].width <= 64 ? imgs[k].width : 0))), size = [16, 32, 64, 128].find((s) => s >= common) || 128, canvas = (w, h) => el('canvas', { width: w, height: h }), g = canvas(size, size).getContext('2d', { willReadFrequently: true }), list = [], tex = {}, max = Math.min(4000, R.maxLayers);
+      for (let k = 0; k < names.length && list.length < max; k++) { if (!imgs[k]) continue; const t = texturePixels(imgs[k], size, g, canvas); tex[names[k]] = [PATTERNS.length + list.length, t.flags, t.rgb]; list.push(t.d); }
+      look = { size, tex, list, max: lazy ? (size > 64 ? Math.min(max, list.length + 500) : max) : list.length }; R.setTextures(size, list, look.max - list.length); await all({ op: 'pack', pack: { states, models, tex, lazy } });
     }
-    $('packMsg').textContent = packs.length ? 'Using ' + packs.map((p) => p.name).join(', then ') + '.' : 'Showing built-in colours. For the real look, load a client .jar (1.13 or newer) from your versions folder.'; if (packs.some((p) => !p.v)) $('packMsg').textContent += ' Load the .jar again to add paintings and the Minecraft sign font.'; $('packClear').hidden = !packs.length; remesh(); touch(); if (save) idb('readwrite', (s) => s.put(packs, 'packs')).catch(() => {});
+    $('packMsg').textContent = base && packs_[0] === base ? [note, packs_.length > 1 ? `On top: ${packs_.slice(1).map((p) => p.name).join(', ')}.` : ''].filter(Boolean).join(' ') : packs.length ? 'Using ' + packs.map((p) => p.name).join(', then ') + '.' : note || 'Showing built-in colours. For the real look, load a client .jar (1.13 or newer) from your versions folder.'; $('packClear').hidden = !packs.length; mapGen++; for (const t of tiles.values()) t.st.fill(0); mapMoved(); remesh(); touch(); if (save) idb('readwrite', (s) => s.put(packs, 'packs')).catch(() => {});
   }
-  $('packAdd').onclick = () => $('fPack').click(); $('packClear').onclick = () => { packs = []; applyPacks(true); };
-  async function addPacks(files) { const before = packs; try { const add = []; for (const f of files) { $('packMsg').textContent = `Reading ${f.name}…`; add.push(await readPack(f)); } packs = [...packs, ...add].sort((a, b) => (b.states.stone ? 1 : 0) - (a.states.stone ? 1 : 0)); if (add.some((p) => p.states.stone)) packs = [...add.filter((p) => p.states.stone).slice(-1), ...packs.filter((p) => !p.states.stone)]; await applyPacks(true); } catch (e) { packs = before; toast(e.message); await applyPacks(false); } }
+  /** Looks of mod blocks that came in later. Only what shows them is made again. */
+  async function addLooks(r) {
+    const at = look.list.length, tex = {}, now = look; for (const k in r.tex) { const t = r.tex[k]; if (look.list.length < look.max) { tex[k] = [PATTERNS.length + look.list.length, t.flags, t.rgb]; look.list.push(t.d); } else tex[k] = [PAT.noise, t.flags | 1, t.rgb]; } if (look.list.length > at) R.addTextures(at, look.list.slice(at)); Object.assign(look.tex, tex);
+    await all({ op: 'packAdd', states: r.states, models: r.models, tex, none: r.none }); if (now !== look) return; const got = Object.keys(r.states); if (!got.length) return; for (const n of got) looked.add(n); const has = (w) => w && w.some((n) => looked.has(n)); for (const c of chunks.values()) if (has(c.want)) { c.want = null; if (!c.busy) c.gen = -1; } for (const t of tiles.values()) if (t.want) t.want.forEach((w, j) => { if (has(w)) { t.want[j] = null; if (t.st[j] === 2) t.st[j] = 0; } }); due = mapTodo = true; touch();
+  }
+  $('packAdd').onclick = () => $('fPack').click(); $('packClear').onclick = async () => { packs = []; await applyPacks(true); T.textures(world, openId); };
+  async function addPacks(files) { const before = packs; try { const add = []; for (const f of files) { $('packMsg').textContent = `Reading ${f.name}…`; add.push(await readPack(f)); } packs = [...packs, ...add].sort((a, b) => (b.states.stone ? 1 : 0) - (a.states.stone ? 1 : 0)); if (add.some((p) => p.states.stone)) packs = [...add.filter((p) => p.states.stone).slice(-1), ...packs.filter((p) => !p.states.stone)]; await applyPacks(true); T.textures(world, openId); } catch (e) { packs = before; toast(e.message); await applyPacks(false); } }
   $('fPack').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPacks(f); };
 
   // ---- start screen, drag and drop ----
@@ -568,6 +594,6 @@ function startApp() {
   });
 
   syncUI(); select(null); requestAnimationFrame(frame);
-  idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false); } }).catch(() => {});
-  window.__viewer = { drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats, world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
+  idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false).then(() => T.textures(world, openId)); } }).catch(() => {});
+  window.__viewer = { T, A, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
 }
