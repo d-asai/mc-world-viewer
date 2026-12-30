@@ -123,8 +123,21 @@
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
     </section>
     <section id="keysTop">
-      <h2>Flying</h2>
-      <label class="row"><span>Speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <h2>Camera</h2>
+      <label class="row"><span>Fly speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <label class="row"><span>Look speed</span><output id="oCam-look"></output><input type="range" id="cam-look" step="5"></label>
+      <label class="row"><span>Scroll wheel speed</span><output id="oCam-wheel"></output><input type="range" id="cam-wheel" step="10"></label>
+      <label class="row"><span>Field of view</span><output id="oCam-fov"></output><input type="range" id="cam-fov"></label>
+      <div class="stack"><span id="camDragName">Dragging with the mouse</span><div id="camDrag" class="seg fill" role="group" aria-labelledby="camDragName"><button data-turn="no" data-tip="Like grabbing the world and pulling it along">Pulls the world</button><button data-turn="yes" data-tip="Like moving the mouse in Minecraft">Turns the camera</button></div></div>
+      <div>
+        <label class="layer"><i data-ic="flip"></i><span>Reverse up and down</span><input type="checkbox" role="switch" id="cam-flip"></label>
+        <label class="layer" data-tip="Forward also goes up or down when you look there"><i data-ic="show"></i><span>Fly where you look</span><input type="checkbox" role="switch" id="cam-follow"></label>
+        <label class="layer" data-tip="Starts and stops softly"><i data-ic="wave"></i><span>Glide</span><input type="checkbox" role="switch" id="cam-glide"></label>
+      </div>
+      <button id="camReset" class="btn quiet" hidden>Reset camera</button>
+    </section>
+    <section>
+      <h2>Fly keys</h2>
       <div id="keysMove" class="binds"></div>
       <h2>Other keys</h2>
       <div id="keysDo" class="binds"></div>
@@ -168,7 +181,7 @@
 
 <div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
-<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change keys and speed</button></div>
+<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change camera and keys</button></div>
 
 <section id="update" class="glass" role="region" aria-labelledby="upTitle" hidden>
   <h2 id="upTitle"></h2>

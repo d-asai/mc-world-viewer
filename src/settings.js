@@ -23,7 +23,19 @@ class KeyMap {
   name(action, layout) { const k = this.main.get(action), print = /^(Key|Digit|Bracket|Semicolon|Quote|Backquote|Backslash|Comma|Period|Slash|Intl|Equal|Minus)/.test(k) && layout && layout.get(k); return print ? { '=': '+', '-': '−' }[print] || print.toUpperCase() : KEY_NAMES[k] || k.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '); }
 }
 
-// ---------- the Settings tab: keys, fly speed and updates ----------
+// ---------- how the camera moves ----------
+// Sliders: [usual, least, most]. The rest are switches: turn (dragging turns the camera like in the game, instead of pulling the world along), flip, follow (fly where you look) and glide.
+const CAMERA_SLIDERS = { look: [100, 20, 300], wheel: [100, 20, 500], fov: [70, 40, 110] }, CAMERA_SWITCHES = ['turn', 'flip', 'follow', 'glide'];
+/** saved: as stored earlier. Anything that makes no sense becomes the usual value. */
+const cameraSettings = (saved) => { const s = saved && typeof saved === 'object' ? saved : {}, o = {}; for (const [k, [usual, min, max]] of Object.entries(CAMERA_SLIDERS)) o[k] = s[k] >= min && s[k] <= max ? +s[k] : usual; for (const k of CAMERA_SWITCHES) o[k] = s[k] === true; return o; };
+/** New [yaw, pitch] after dragging by dx, dy pixels. */
+const dragLook = (yaw, pitch, dx, dy, c) => { const k = 0.0042 * (c.look / 100) * (c.turn ? -1 : 1); return [yaw - dx * k, Math.max(-1.55, Math.min(1.55, pitch - dy * k * (c.flip ? -1 : 1)))]; };
+/** Speed along x, y and z for the held keys: f forward, r right, u up, each -1 to 1. */
+const flySpeed = (yaw, pitch, f, r, u, v, c) => { const s = Math.sin(yaw), q = Math.cos(yaw), flat = c.follow ? Math.cos(pitch) : 1; return [(-s * f * flat - q * r) * v, (u - (c.follow ? Math.sin(pitch) * f : 0)) * v, (q * f * flat - s * r) * v]; };
+/** Lets the speed follow what is wanted a little later, so flying starts and stops softly. */
+const glideTo = (now, want, dt) => { const k = 1 - Math.exp(-dt * 5), o = now.map((v, i) => v + (want[i] - v) * k); return want.some(Boolean) || o.some((v) => Math.abs(v) > 0.05) ? o : [0, 0, 0]; };
+
+// ---------- the Settings tab: camera, keys and updates ----------
 function startSettings(A) {
   const { $, el, toast, inApp, api, store } = A, K = new KeyMap(store.get('mcwv-keys', null)); let layout = null, waiting = null;
   const label = (a) => ACTIONS.find((x) => x[0] === a)[1], name = (a) => K.name(a, layout);
@@ -47,8 +59,19 @@ function startSettings(A) {
 
   // ---- fly speed: the slider gives fine steps when slow and large ones when fast ----
   const NORMAL = 22, toSpeed = (v) => 4 * 75 ** (v / 100), toSlider = (s) => Math.round((Math.log(s / 4) / Math.log(75)) * 100); let speed = store.get('mcwv-speed', NORMAL); if (!(speed >= 4 && speed <= 300)) speed = NORMAL;
-  const speedUI = () => { $('speed').value = toSlider(speed); $('oSpeed').textContent = `${Math.round(speed)} blocks/s`; $('speed').style.setProperty('--p', $('speed').value + '%'); };
+  const speedUI = () => { $('speed').value = toSlider(speed); $('oSpeed').textContent = `${Math.round(speed)} blocks/s`; $('speed').style.setProperty('--p', $('speed').value + '%'); cameraUI(); };
   $('speed').oninput = (e) => { speed = toSlider(NORMAL) === +e.target.value ? NORMAL : toSpeed(+e.target.value); store.set('mcwv-speed', speed); speedUI(); };
+
+  // ---- camera ----
+  let C = cameraSettings(store.get('mcwv-camera', null)); const SHOW = { look: '%', wheel: '%', fov: '°' };
+  function cameraUI() {
+    for (const [k, [, min, max]] of Object.entries(CAMERA_SLIDERS)) { const e = $('cam-' + k); e.min = min; e.max = max; e.value = C[k]; e.style.setProperty('--p', ((C[k] - min) / (max - min)) * 100 + '%'); $('oCam-' + k).textContent = C[k] + SHOW[k]; }
+    for (const k of CAMERA_SWITCHES) if (k !== 'turn') $('cam-' + k).checked = C[k]; for (const b of $('camDrag').children) b.setAttribute('aria-pressed', (b.dataset.turn === 'yes') === C.turn);
+    $('camReset').hidden = speed === NORMAL && JSON.stringify(C) === JSON.stringify(cameraSettings(null)); A.cam.fov = C.fov; A.touch();
+  }
+  const setCam = (k, v) => { C = cameraSettings({ ...C, [k]: v }); store.set('mcwv-camera', C); cameraUI(); };
+  for (const k in CAMERA_SLIDERS) $('cam-' + k).oninput = (e) => setCam(k, +e.target.value); for (const k of CAMERA_SWITCHES) if (k !== 'turn') $('cam-' + k).onchange = (e) => setCam(k, e.target.checked);
+  $('camDrag').onclick = (e) => { const b = e.target.closest('button'); if (b) setCam('turn', b.dataset.turn === 'yes'); }; $('camReset').onclick = () => { C = cameraSettings(null); store.set('mcwv-camera', C); speed = NORMAL; store.set('mcwv-speed', speed); speedUI(); };
 
   // ---- updates, in the Windows app only ----
   let found = null, auto = store.get('mcwv-updates', true) !== false, version = '';
@@ -65,5 +88,5 @@ function startSettings(A) {
   if (inApp) api('about').then((r) => { version = r.version; $('updates').hidden = false; $('msBlend').hidden = !r.blender; status(); if (auto) check(false); }).catch(() => {});
 
   say(); speedUI(); setTimeout(draw);
-  return { K, name, get speed() { return speed; }, get waiting() { return waiting; } };
+  return { K, name, get speed() { return speed; }, get camera() { return C; }, get waiting() { return waiting; } };
 }

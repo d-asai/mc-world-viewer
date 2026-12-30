@@ -67,7 +67,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 #tip{position:fixed;z-index:10;left:0;top:0;display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:500;pointer-events:none;white-space:nowrap;background:rgba(22,25,30,.96)}
 
 /* settings and updates */
-.binds{display:flex;flex-direction:column}.bind{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px}.binds+h2{margin-top:6px}
+.binds{display:flex;flex-direction:column}.bind{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px}.binds+h2{margin-top:6px}.stack{display:grid;gap:6px;font-size:13px}
 .key{min-width:44px;height:28px;padding:0 10px;border-radius:6px;background:var(--press);border:1px solid var(--line);font:13px var(--mono);transition:background-color .12s,border-color .12s}.key:hover{border-color:var(--edge);background:rgba(255,255,255,.16)}.key.on{border-color:var(--go);background:var(--go-soft);color:var(--go-text);font-family:var(--sans)}
 #helpEdit{margin-top:12px;font-size:13px}
 #update{position:fixed;z-index:8;left:50%;bottom:calc(36px + 2*var(--gap));transform:translateX(-50%);width:min(440px,calc(100vw - 2*var(--gap)));border-radius:12px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(22,25,30,.96)}#update h2{font-size:14px}#update summary{cursor:pointer;font-size:13px;color:var(--go-text)}#upNotes{margin-top:8px;max-height:180px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--dim);scrollbar-width:thin}

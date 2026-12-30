@@ -75,7 +75,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 #tip{position:fixed;z-index:10;left:0;top:0;display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:500;pointer-events:none;white-space:nowrap;background:rgba(22,25,30,.96)}
 
 /* settings and updates */
-.binds{display:flex;flex-direction:column}.bind{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px}.binds+h2{margin-top:6px}
+.binds{display:flex;flex-direction:column}.bind{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:13px}.binds+h2{margin-top:6px}.stack{display:grid;gap:6px;font-size:13px}
 .key{min-width:44px;height:28px;padding:0 10px;border-radius:6px;background:var(--press);border:1px solid var(--line);font:13px var(--mono);transition:background-color .12s,border-color .12s}.key:hover{border-color:var(--edge);background:rgba(255,255,255,.16)}.key.on{border-color:var(--go);background:var(--go-soft);color:var(--go-text);font-family:var(--sans)}
 #helpEdit{margin-top:12px;font-size:13px}
 #update{position:fixed;z-index:8;left:50%;bottom:calc(36px + 2*var(--gap));transform:translateX(-50%);width:min(440px,calc(100vw - 2*var(--gap)));border-radius:12px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;background:rgba(22,25,30,.96)}#update h2{font-size:14px}#update summary{cursor:pointer;font-size:13px;color:var(--go-text)}#upNotes{margin-top:8px;max-height:180px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--dim);scrollbar-width:thin}
@@ -238,8 +238,21 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
       <div class="btns"><button id="packAdd" class="btn">Load .jar or pack</button><button id="packClear" class="btn quiet" hidden>Remove</button></div>
     </section>
     <section id="keysTop">
-      <h2>Flying</h2>
-      <label class="row"><span>Speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <h2>Camera</h2>
+      <label class="row"><span>Fly speed</span><output id="oSpeed"></output><input type="range" id="speed" min="0" max="100"></label>
+      <label class="row"><span>Look speed</span><output id="oCam-look"></output><input type="range" id="cam-look" step="5"></label>
+      <label class="row"><span>Scroll wheel speed</span><output id="oCam-wheel"></output><input type="range" id="cam-wheel" step="10"></label>
+      <label class="row"><span>Field of view</span><output id="oCam-fov"></output><input type="range" id="cam-fov"></label>
+      <div class="stack"><span id="camDragName">Dragging with the mouse</span><div id="camDrag" class="seg fill" role="group" aria-labelledby="camDragName"><button data-turn="no" data-tip="Like grabbing the world and pulling it along">Pulls the world</button><button data-turn="yes" data-tip="Like moving the mouse in Minecraft">Turns the camera</button></div></div>
+      <div>
+        <label class="layer"><i data-ic="flip"></i><span>Reverse up and down</span><input type="checkbox" role="switch" id="cam-flip"></label>
+        <label class="layer" data-tip="Forward also goes up or down when you look there"><i data-ic="show"></i><span>Fly where you look</span><input type="checkbox" role="switch" id="cam-follow"></label>
+        <label class="layer" data-tip="Starts and stops softly"><i data-ic="wave"></i><span>Glide</span><input type="checkbox" role="switch" id="cam-glide"></label>
+      </div>
+      <button id="camReset" class="btn quiet" hidden>Reset camera</button>
+    </section>
+    <section>
+      <h2>Fly keys</h2>
       <div id="keysMove" class="binds"></div>
       <h2>Other keys</h2>
       <div id="keysDo" class="binds"></div>
@@ -283,7 +296,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 
 <div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
-<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change keys and speed</button></div>
+<div id="help" class="glass" hidden><h2>Controls <button class="tool small" id="helpClose" aria-label="Close"><i data-ic="close"></i></button></h2><dl id="keys"></dl><button id="helpEdit" class="link">Change camera and keys</button></div>
 
 <section id="update" class="glass" role="region" aria-labelledby="upTitle" hidden>
   <h2 id="upTitle"></h2>
@@ -329,7 +342,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 <input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
 <input type="file" id="fCompare" accept=".zip" multiple hidden>
 <input type="file" id="fPack" accept=".jar,.zip" multiple hidden>
-<script id="core">const BUILT = '2026-12-30 21:55';
+<script id="core">const BUILT = '2026-12-30 22:17';
 // Generated by tools/gen_data.py - derived facts only (average colours, default states, biome tints).
 const PROP_DEFAULTS={"face":"wall","facing":"north","powered":"false","half":"bottom","hinge":"left","open":"false","east":"false","north":"false","south":"false","waterlogged":"false","west":"false","in_wall":"false","attached":"false","rotation":"0","distance":"7","persistent":"false","axis":"y","stage":"0","side_chain":"unconnected","type":"bottom","shape":"straight","up":"true","age":"0","leaves":"none","honey_level":"0","attachment":"floor","tilt":"none","occupied":"false","part":"foot","candles":"1","lit":"false","has_bottle_0":"false","has_bottle_1":"false","has_bottle_2":"false","down":"false","drag":"true","bites":"0","power":"0","sculk_sensor_phase":"inactive","signal_fire":"false","berries":"false","conditional":"false","slot_0_occupied":"false","slot_1_occupied":"false","slot_2_occupied":"false","slot_3_occupied":"false","slot_4_occupied":"false","slot_5_occupied":"false","mode":"compare","level":"0","copper_golem_pose":"standing","hanging":"false","crafting":"false","orientation":"north_up","triggered":"false","creaking_heart_state":"uprooted","natural":"false","inverted":"false","cracked":"false","hydration":"0","eye":"false","moisture":"0","snowy":"false","enabled":"true","has_record":"false","segment_amount":"1","has_book":"false","instrument":"harp","note":"0","tip":"true","bottom":"true","flower_amount":"1","extended":"false","short":"false","thickness":"tip","vertical_direction":"up","delay":"1","locked":"false","charges":"0","bloom":"false","can_summon":"false","shrieking":"false","pickles":"1","hatch":"0","layers":"1","dusted":"0","unstable":"false","ominous":"false","trial_spawner_state":"inactive","disarmed":"false","eggs":"1","vault_state":"inactive"};
 const BLOCK_DEFAULTS={"acacia_door":{"half":"lower"},"activator_rail":{"shape":"north_south"},"amethyst_cluster":{"facing":"up"},"andesite_wall":{"east":"none","north":"none","south":"none","west":"none"},"bamboo_door":{"half":"lower"},"birch_door":{"half":"lower"},"black_shulker_box":{"facing":"up"},"blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"blue_shulker_box":{"facing":"up"},"brain_coral":{"waterlogged":"true"},"brain_coral_fan":{"waterlogged":"true"},"brain_coral_wall_fan":{"waterlogged":"true"},"brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"brown_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"brown_shulker_box":{"facing":"up"},"bubble_coral":{"waterlogged":"true"},"bubble_coral_fan":{"waterlogged":"true"},"bubble_coral_wall_fan":{"waterlogged":"true"},"campfire":{"lit":"true"},"cherry_door":{"half":"lower"},"chest":{"type":"single"},"chorus_plant":{"up":"false"},"cobbled_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"conduit":{"waterlogged":"true"},"copper_chest":{"type":"single"},"copper_door":{"half":"lower"},"crimson_door":{"half":"lower"},"cyan_shulker_box":{"facing":"up"},"dark_oak_door":{"half":"lower"},"dead_brain_coral":{"waterlogged":"true"},"dead_brain_coral_fan":{"waterlogged":"true"},"dead_brain_coral_wall_fan":{"waterlogged":"true"},"dead_bubble_coral":{"waterlogged":"true"},"dead_bubble_coral_fan":{"waterlogged":"true"},"dead_bubble_coral_wall_fan":{"waterlogged":"true"},"dead_fire_coral":{"waterlogged":"true"},"dead_fire_coral_fan":{"waterlogged":"true"},"dead_fire_coral_wall_fan":{"waterlogged":"true"},"dead_horn_coral":{"waterlogged":"true"},"dead_horn_coral_fan":{"waterlogged":"true"},"dead_horn_coral_wall_fan":{"waterlogged":"true"},"dead_tube_coral":{"waterlogged":"true"},"dead_tube_coral_fan":{"waterlogged":"true"},"dead_tube_coral_wall_fan":{"waterlogged":"true"},"deepslate_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"deepslate_tile_wall":{"east":"none","north":"none","south":"none","west":"none"},"detector_rail":{"shape":"north_south"},"diorite_wall":{"east":"none","north":"none","south":"none","west":"none"},"end_rod":{"facing":"up"},"end_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"exposed_copper_chest":{"type":"single"},"exposed_copper_door":{"half":"lower"},"exposed_lightning_rod":{"facing":"up"},"fire":{"up":"false"},"fire_coral":{"waterlogged":"true"},"fire_coral_fan":{"waterlogged":"true"},"fire_coral_wall_fan":{"waterlogged":"true"},"glow_lichen":{"up":"false"},"granite_wall":{"east":"none","north":"none","south":"none","west":"none"},"gray_shulker_box":{"facing":"up"},"green_shulker_box":{"facing":"up"},"hopper":{"facing":"down"},"horn_coral":{"waterlogged":"true"},"horn_coral_fan":{"waterlogged":"true"},"horn_coral_wall_fan":{"waterlogged":"true"},"iron_door":{"half":"lower"},"jungle_door":{"half":"lower"},"large_amethyst_bud":{"facing":"up"},"large_fern":{"half":"lower"},"light":{"level":"15"},"light_blue_shulker_box":{"facing":"up"},"light_gray_shulker_box":{"facing":"up"},"lightning_rod":{"facing":"up"},"lilac":{"half":"lower"},"lime_shulker_box":{"facing":"up"},"magenta_shulker_box":{"facing":"up"},"mangrove_door":{"half":"lower"},"medium_amethyst_bud":{"facing":"up"},"mossy_cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"mossy_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"moving_piston":{"type":"normal"},"mud_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"mushroom_stem":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"nether_portal":{"axis":"x"},"oak_door":{"half":"lower"},"observer":{"facing":"south"},"orange_shulker_box":{"facing":"up"},"oxidized_copper_chest":{"type":"single"},"oxidized_copper_door":{"half":"lower"},"oxidized_lightning_rod":{"facing":"up"},"pale_moss_carpet":{"east":"none","north":"none","south":"none","west":"none"},"pale_oak_door":{"half":"lower"},"peony":{"half":"lower"},"pink_shulker_box":{"facing":"up"},"piston_head":{"type":"normal"},"pitcher_crop":{"half":"lower"},"pitcher_plant":{"half":"lower"},"polished_blackstone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"powder_snow_cauldron":{"level":"1"},"powered_rail":{"shape":"north_south"},"prismarine_wall":{"east":"none","north":"none","south":"none","west":"none"},"purple_shulker_box":{"facing":"up"},"rail":{"shape":"north_south"},"red_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"red_nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_shulker_box":{"facing":"up"},"redstone_torch":{"lit":"true"},"redstone_wall_torch":{"lit":"true"},"redstone_wire":{"east":"none","north":"none","south":"none","west":"none"},"resin_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"resin_clump":{"up":"false"},"rose_bush":{"half":"lower"},"sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"scaffolding":{"bottom":"false"},"sculk_vein":{"up":"false"},"sea_pickle":{"waterlogged":"true"},"shulker_box":{"facing":"up"},"small_amethyst_bud":{"facing":"up"},"small_dripleaf":{"half":"lower"},"soul_campfire":{"lit":"true"},"spruce_door":{"half":"lower"},"stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"structure_block":{"mode":"load"},"sunflower":{"half":"lower"},"tall_grass":{"half":"lower"},"tall_seagrass":{"half":"lower"},"test_block":{"mode":"start"},"trapped_chest":{"type":"single"},"tube_coral":{"waterlogged":"true"},"tube_coral_fan":{"waterlogged":"true"},"tube_coral_wall_fan":{"waterlogged":"true"},"tuff_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"vine":{"up":"false"},"warped_door":{"half":"lower"},"water_cauldron":{"level":"1"},"waxed_copper_chest":{"type":"single"},"waxed_copper_door":{"half":"lower"},"waxed_exposed_copper_chest":{"type":"single"},"waxed_exposed_copper_door":{"half":"lower"},"waxed_exposed_lightning_rod":{"facing":"up"},"waxed_lightning_rod":{"facing":"up"},"waxed_oxidized_copper_chest":{"type":"single"},"waxed_oxidized_copper_door":{"half":"lower"},"waxed_oxidized_lightning_rod":{"facing":"up"},"waxed_weathered_copper_chest":{"type":"single"},"waxed_weathered_copper_door":{"half":"lower"},"waxed_weathered_lightning_rod":{"facing":"up"},"weathered_copper_chest":{"type":"single"},"weathered_copper_door":{"half":"lower"},"weathered_lightning_rod":{"facing":"up"},"white_shulker_box":{"facing":"up"},"yellow_shulker_box":{"facing":"up"}};
@@ -2579,6 +2592,7 @@ const ICONS = {
   search: 'M17.500 11a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM16 16l4.500 4.500', sliders: 'M4 7h9.500M18.500 7H20M4 17h1.500M10.500 17H20M18.500 7a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM10.500 17a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z', globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c2.500 2.600 3.800 5.600 3.800 9s-1.300 6.400-3.800 9c-2.500-2.600-3.800-5.600-3.800-9S9.500 5.600 12 3z',
   grid: 'M4 4h16v16H4zM4 9.300h16M4 14.700h16M9.300 4v16M14.700 4v16', cave: 'M3 20C3 11 6.500 5 12 5s9 6 9 15zM9 20c0-4 1-6.500 3-6.500s3 2.500 3 6.500', sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
   plus: 'M12 5.500v13M5.500 12h13', minus: 'M5.500 12h13', close: 'M6.500 6.500l11 11M17.500 6.500l-11 11', hide: 'M4 4l16 16M9.900 5.700A9.800 9.800 0 0 1 12 5.500c4.500 0 8 3 9.500 6.500a11 11 0 0 1-2.600 3.700M6.200 7.500A11.500 11.500 0 0 0 2.500 12c1.500 3.500 5 6.500 9.500 6.500 1.500 0 2.900-.3 4.100-.9M10 10a2.800 2.800 0 0 0 4 4', show: 'M2.500 12C4 8.500 7.500 5.500 12 5.500s8 3 9.500 6.500c-1.500 3.500-5 6.500-9.500 6.500S4 15.500 2.500 12zM14.800 12a2.800 2.800 0 1 1-5.600 0 2.800 2.800 0 0 1 5.600 0z',
+  flip: 'M8 20V4M4.500 7.500L8 4l3.500 3.500M16 4v16M12.500 16.500L16 20l3.500-3.500', wave: 'M3 9c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0',
   folder: 'M3.500 6.500h6l2 2.500h9v10h-17z', archive: 'M3.500 4.500h17v4h-17zM5 8.500v11h14v-11M10 12.500h4', chart: 'M5 20v-7M12 20V4M19 20V10',
   ruler: 'M3.500 15.500l12-12 5 5-12 12zM7 12l2 2M10 9l2.500 2.500M13 6l2 2', heat: 'M4 4h16v16H4zM8 16v-3M12 16V8M16 16v-5', bookmark: 'M6.500 4h11v16l-5.500-4-5.500 4z', download: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M4.500 19.500h15', print: 'M12 3.500l7.500 4.300v8.400L12 20.500l-7.500-4.300V7.800zM4.500 12l7.500 4.300 7.500-4.300', bag: 'M4 9h16v10.500H4zM8 9V7a4 4 0 0 1 8 0v2M10 13h4', star: 'M12 4l2.500 5.200 5.500.800-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.800z', copies: 'M8.500 8.500h11v11h-11zM5.500 15.500h-1v-11h11v1', trash: 'M5 7h14M9.500 7V4.500h5V7M7 7l1 12.500h8L17 7M10.500 10.500v5.500M13.500 10.500v5.500', other: 'M4 9h13l-3.500-3.500M20 15H7l3.500 3.500',
 };
@@ -2848,7 +2862,19 @@ class KeyMap {
   name(action, layout) { const k = this.main.get(action), print = /^(Key|Digit|Bracket|Semicolon|Quote|Backquote|Backslash|Comma|Period|Slash|Intl|Equal|Minus)/.test(k) && layout && layout.get(k); return print ? { '=': '+', '-': '−' }[print] || print.toUpperCase() : KEY_NAMES[k] || k.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '); }
 }
 
-// ---------- the Settings tab: keys, fly speed and updates ----------
+// ---------- how the camera moves ----------
+// Sliders: [usual, least, most]. The rest are switches: turn (dragging turns the camera like in the game, instead of pulling the world along), flip, follow (fly where you look) and glide.
+const CAMERA_SLIDERS = { look: [100, 20, 300], wheel: [100, 20, 500], fov: [70, 40, 110] }, CAMERA_SWITCHES = ['turn', 'flip', 'follow', 'glide'];
+/** saved: as stored earlier. Anything that makes no sense becomes the usual value. */
+const cameraSettings = (saved) => { const s = saved && typeof saved === 'object' ? saved : {}, o = {}; for (const [k, [usual, min, max]] of Object.entries(CAMERA_SLIDERS)) o[k] = s[k] >= min && s[k] <= max ? +s[k] : usual; for (const k of CAMERA_SWITCHES) o[k] = s[k] === true; return o; };
+/** New [yaw, pitch] after dragging by dx, dy pixels. */
+const dragLook = (yaw, pitch, dx, dy, c) => { const k = 0.0042 * (c.look / 100) * (c.turn ? -1 : 1); return [yaw - dx * k, Math.max(-1.55, Math.min(1.55, pitch - dy * k * (c.flip ? -1 : 1)))]; };
+/** Speed along x, y and z for the held keys: f forward, r right, u up, each -1 to 1. */
+const flySpeed = (yaw, pitch, f, r, u, v, c) => { const s = Math.sin(yaw), q = Math.cos(yaw), flat = c.follow ? Math.cos(pitch) : 1; return [(-s * f * flat - q * r) * v, (u - (c.follow ? Math.sin(pitch) * f : 0)) * v, (q * f * flat - s * r) * v]; };
+/** Lets the speed follow what is wanted a little later, so flying starts and stops softly. */
+const glideTo = (now, want, dt) => { const k = 1 - Math.exp(-dt * 5), o = now.map((v, i) => v + (want[i] - v) * k); return want.some(Boolean) || o.some((v) => Math.abs(v) > 0.05) ? o : [0, 0, 0]; };
+
+// ---------- the Settings tab: camera, keys and updates ----------
 function startSettings(A) {
   const { $, el, toast, inApp, api, store } = A, K = new KeyMap(store.get('mcwv-keys', null)); let layout = null, waiting = null;
   const label = (a) => ACTIONS.find((x) => x[0] === a)[1], name = (a) => K.name(a, layout);
@@ -2872,8 +2898,19 @@ function startSettings(A) {
 
   // ---- fly speed: the slider gives fine steps when slow and large ones when fast ----
   const NORMAL = 22, toSpeed = (v) => 4 * 75 ** (v / 100), toSlider = (s) => Math.round((Math.log(s / 4) / Math.log(75)) * 100); let speed = store.get('mcwv-speed', NORMAL); if (!(speed >= 4 && speed <= 300)) speed = NORMAL;
-  const speedUI = () => { $('speed').value = toSlider(speed); $('oSpeed').textContent = `${Math.round(speed)} blocks/s`; $('speed').style.setProperty('--p', $('speed').value + '%'); };
+  const speedUI = () => { $('speed').value = toSlider(speed); $('oSpeed').textContent = `${Math.round(speed)} blocks/s`; $('speed').style.setProperty('--p', $('speed').value + '%'); cameraUI(); };
   $('speed').oninput = (e) => { speed = toSlider(NORMAL) === +e.target.value ? NORMAL : toSpeed(+e.target.value); store.set('mcwv-speed', speed); speedUI(); };
+
+  // ---- camera ----
+  let C = cameraSettings(store.get('mcwv-camera', null)); const SHOW = { look: '%', wheel: '%', fov: '°' };
+  function cameraUI() {
+    for (const [k, [, min, max]] of Object.entries(CAMERA_SLIDERS)) { const e = $('cam-' + k); e.min = min; e.max = max; e.value = C[k]; e.style.setProperty('--p', ((C[k] - min) / (max - min)) * 100 + '%'); $('oCam-' + k).textContent = C[k] + SHOW[k]; }
+    for (const k of CAMERA_SWITCHES) if (k !== 'turn') $('cam-' + k).checked = C[k]; for (const b of $('camDrag').children) b.setAttribute('aria-pressed', (b.dataset.turn === 'yes') === C.turn);
+    $('camReset').hidden = speed === NORMAL && JSON.stringify(C) === JSON.stringify(cameraSettings(null)); A.cam.fov = C.fov; A.touch();
+  }
+  const setCam = (k, v) => { C = cameraSettings({ ...C, [k]: v }); store.set('mcwv-camera', C); cameraUI(); };
+  for (const k in CAMERA_SLIDERS) $('cam-' + k).oninput = (e) => setCam(k, +e.target.value); for (const k of CAMERA_SWITCHES) if (k !== 'turn') $('cam-' + k).onchange = (e) => setCam(k, e.target.checked);
+  $('camDrag').onclick = (e) => { const b = e.target.closest('button'); if (b) setCam('turn', b.dataset.turn === 'yes'); }; $('camReset').onclick = () => { C = cameraSettings(null); store.set('mcwv-camera', C); speed = NORMAL; store.set('mcwv-speed', speed); speedUI(); };
 
   // ---- updates, in the Windows app only ----
   let found = null, auto = store.get('mcwv-updates', true) !== false, version = '';
@@ -2890,7 +2927,7 @@ function startSettings(A) {
   if (inApp) api('about').then((r) => { version = r.version; $('updates').hidden = false; $('msBlend').hidden = !r.blender; status(); if (auto) check(false); }).catch(() => {});
 
   say(); speedUI(); setTimeout(draw);
-  return { K, name, get speed() { return speed; }, get waiting() { return waiting; } };
+  return { K, name, get speed() { return speed; }, get camera() { return C; }, get waiting() { return waiting; } };
 }
 
 // ---------- application ----------
@@ -2986,18 +3023,19 @@ function startApp() {
   gl.addEventListener('pointermove', (e) => {
     cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
     if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); fly((b - a) * 0.25); pan(dx / 2, dy / 2); }
-    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else { cam.yaw -= dx * 0.0042; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch - dy * 0.0042)); }
+    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
     p[0] = e.clientX; p[1] = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); touch();
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (held('fast') ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
+  let going = [0, 0, 0]; // blocks a second along x, y and z
   function move(dt) {
-    if (!keys.size || !world) return; const v = P.speed * dt * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
-    if (view === 'map') { if (f || r) { const k = (v * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
-    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); cam.x += (-s * f - c * r) * v; cam.z += (c * f - s * r) * v; cam.y += u * v; if (f || r || u) touch();
+    if (!world || view === 'map') going = [0, 0, 0]; if (!world || (!keys.size && !going.some(Boolean))) return; const v = P.speed * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
+    if (view === 'map') { if (f || r) { const k = (v * dt * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
+    const want = flySpeed(cam.yaw, cam.pitch, f, r, u, v, P.camera); going = P.camera.glide ? glideTo(going, want, dt) : want; if (!going.some(Boolean)) return; cam.x += going[0] * dt; cam.y += going[1] * dt; cam.z += going[2] * dt; touch();
   }
 
   // ---- frame loop: only draws when something changed ----

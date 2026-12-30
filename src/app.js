@@ -91,18 +91,19 @@ function startApp() {
   gl.addEventListener('pointermove', (e) => {
     cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
     if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); fly((b - a) * 0.25); pan(dx / 2, dy / 2); }
-    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else { cam.yaw -= dx * 0.0042; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch - dy * 0.0042)); }
+    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
     p[0] = e.clientX; p[1] = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); touch();
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (held('fast') ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
+  let going = [0, 0, 0]; // blocks a second along x, y and z
   function move(dt) {
-    if (!keys.size || !world) return; const v = P.speed * dt * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
-    if (view === 'map') { if (f || r) { const k = (v * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
-    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); cam.x += (-s * f - c * r) * v; cam.z += (c * f - s * r) * v; cam.y += u * v; if (f || r || u) touch();
+    if (!world || view === 'map') going = [0, 0, 0]; if (!world || (!keys.size && !going.some(Boolean))) return; const v = P.speed * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
+    if (view === 'map') { if (f || r) { const k = (v * dt * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
+    const want = flySpeed(cam.yaw, cam.pitch, f, r, u, v, P.camera); going = P.camera.glide ? glideTo(going, want, dt) : want; if (!going.some(Boolean)) return; cam.x += going[0] * dt; cam.y += going[1] * dt; cam.z += going[2] * dt; touch();
   }
 
   // ---- frame loop: only draws when something changed ----
