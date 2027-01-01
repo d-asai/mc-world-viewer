@@ -69,9 +69,10 @@ const SKIP_SURVEY = new Set([...SKIP_BOTH, 'Sections', 'sections']), SKIP_SURVEY
 function surveyChunk(u8, cx, cz, o) {
   const text = LATIN.decode(u8), modern = text.includes('block_states') || text.includes('Palette') || text.includes('BlockStates'), portal = text.includes('nether_portal') || !modern;
   const r = NBT.parse(u8, portal ? SKIP_SURVEY_PORTAL : SKIP_SURVEY), L = r.Level || r, ents = Array.isArray(L.Entities) ? L.Entities : null, be = L.block_entities || L.TileEntities, st = L.structures || L.Structures;
-  if (ents && ents.length) surveyEntities(ents, o);
-  if (Array.isArray(be)) for (const t of be) { if (!t || t.x === undefined) continue; const id = snake(noMc(t.id || '')); if (/sign$/.test(id)) continue; const items = itemTotals(t); if (items.length) o.boxes.push([id, t.x, t.y, t.z, items]); }
+  if (ents && ents.length) surveyEntities(ents, o, text.includes('pages')); const books = text.includes('pages');
+  if (Array.isArray(be)) for (const t of be) { if (!t || t.x === undefined) continue; const id = snake(noMc(t.id || '')); if (/sign$/.test(id)) { const l = signLines(t); if (l.length) o.texts.push(['sign', t.x, t.y, t.z, l.join('\n')]); continue; } if (books) booksIn(t, (b) => o.texts.push(['book', t.x, t.y, t.z, b.pages.join('\n\n'), b.title, b.by, id])); const items = itemTotals(t); if (items.length) o.boxes.push([id, t.x, t.y, t.z, items]); }
   const starts = st && (st.starts || st.Starts); if (starts) for (const k in starts) { const s = structureStart(k, starts[k], cx, cz); if (s) o.starts.push(s); }
+  const size = o.bytes || 0, tiles = Array.isArray(be) ? be.length : 0, hop = tiles ? be.filter((t) => /hopper/i.test(t.id || '')).length : 0; if (tiles || size > 24576) o.load.push(cx, cz, 0, 0, 0, tiles, hop, size); if (ents) entityLoad(ents, cx, cz, o);
   const time = Number(L.InhabitedTime ?? L.inhabited_time ?? 0); if (time > 0) o.heat.push(cx, cz, time);
   if (!portal) return; const put = (x, y, z) => o.portals.push(cx * 16 + x, y, cz * 16 + z), secs = L.sections || L.Sections;
   if (Array.isArray(secs)) for (const s of secs) {
@@ -80,15 +81,18 @@ function surveyChunk(u8, cx, cz, o) {
     else if (s.Blocks && !(s.Palette instanceof Int32Array)) for (let i = s.Blocks.indexOf(90); i >= 0; i = s.Blocks.indexOf(90, i + 1)) put(i & 15, s.Y * 16 + (i >> 8), (i >> 4) & 15);
   } else if (L.Blocks && L.Blocks.length >= 32768) { const H = L.Blocks.length >> 8; for (let i = L.Blocks.indexOf(90); i >= 0; i = L.Blocks.indexOf(90, i + 1)) put(((i / H) | 0) >> 4, i % H, ((i / H) | 0) & 15); }
 }
-function surveyEntities(list, o) {
+/** [chunk x, z, mobs, dropped items, other entities, block entities, hoppers, bytes in the file], eight numbers per entry. */
+function entityLoad(list, cx, cz, o) { const n = [0, 0, 0]; const count = (l) => { for (const e of l) { if (!e || !e.id) continue; if (Array.isArray(e.Passengers)) count(e.Passengers); n[e.HurtTime !== undefined && !/armor_?stand/i.test(e.id) ? 0 : /^(minecraft:)?item$/i.test(e.id) ? 1 : 2]++; } }; count(list); if (n[0] + n[1] + n[2]) o.load.push(cx, cz, ...n, 0, 0, 0); }
+function surveyEntities(list, o, books) {
+  if (books) for (const e of list) if (e && e.Pos) booksIn(e, (b) => o.texts.push(['book', Math.floor(e.Pos[0]), Math.floor(e.Pos[1]), Math.floor(e.Pos[2]), b.pages.join('\n\n'), b.title, b.by, mobId(e.id || ''), 1]));
   o.pics.push(...hangingPics(list)); mobsIn(list, o.mobs);
   const holders = (l) => { for (const e of l) { if (!e || !e.Pos) continue; if (Array.isArray(e.Passengers)) holders(e.Passengers); const items = itemTotals(e.HurtTime !== undefined && !/armor_?stand/i.test(e.id) ? e.Items : { ...e, Passengers: null }); if (items.length) o.boxes.push([mobId(e.id || ''), Math.floor(e.Pos[0]), Math.floor(e.Pos[1]), Math.floor(e.Pos[2]), items, 1]); } }; holders(list);
 }
 /** Part of a region file (terrain or entities), or a list of Alpha chunk files. */
 async function surveyRegion(m) {
-  const o = { pics: [], boxes: [], mobs: [], starts: [], portals: [], heat: [], bad: 0 }, look = (u, cx, cz) => { if (!u || !u.length) return; if (!m.ents) return surveyChunk(u, cx, cz, o); const r = NBT.parse(u, SKIP_SURVEY); if (Array.isArray(r.Entities)) surveyEntities(r.Entities, o); };
+  const o = { pics: [], boxes: [], mobs: [], starts: [], portals: [], heat: [], texts: [], load: [], bad: 0 }, look = (u, cx, cz) => { if (!u || !u.length) return; if (!m.ents) return surveyChunk(u, cx, cz, o); const r = NBT.parse(u, SKIP_SURVEY); if (Array.isArray(r.Entities)) { surveyEntities(r.Entities, o, LATIN.decode(u).includes('pages')); entityLoad(r.Entities, cx, cz, o); } };
   if (m.alpha) { for (const r of m.alpha) try { look(await autoInflate(await readEntry(r.e)), r.x, r.z); } catch (e) { o.bad++; } return o; }
-  const r = new DimReader({ kind: 'region', regions: [m.r], mcc: m.mcc }); for (let k = m.from; k < m.to; k++) { const cx = m.r.x * 32 + (k & 31), cz = m.r.z * 32 + (k >> 5); try { look(await r.raw(cx, cz), cx, cz); } catch (e) { o.bad++; } } return o;
+  const r = new DimReader({ kind: 'region', regions: [m.r], mcc: m.mcc }); for (const k of m.only || Array.from({ length: m.to - m.from }, (_, i) => m.from + i)) { const cx = m.r.x * 32 + (k & 31), cz = m.r.z * 32 + (k >> 5); try { const h = m.ents ? null : await r.head(m.r.x + ',' + m.r.z); o.bytes = h && h.length > k * 4 + 3 ? h[k * 4 + 3] * 4096 : 0; look(await r.raw(cx, cz), cx, cz); } catch (e) { o.bad++; } } return o;
 }
 
 /** Portal blocks [x, y, z, x, y, z, ...] -> portals: { min, size, axis, at }. */

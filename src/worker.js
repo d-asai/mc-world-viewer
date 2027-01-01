@@ -24,17 +24,25 @@ function startWorker() {
     async libOpen(m) { lib = new Library(m.size); return lib.open(m.sources); },
     async libBlocks(m) { return lib ? lib.blocks(m.names, m.known) : { states: {}, models: {}, tex: {}, none: m.names }; },
     async libIcon(m) { return lib ? lib.icon(m.item) : null; },
+    async grab(m) { return grabChunk(getChunk, reader, m.cx, m.cz, m.box, m.version, m.contents); },
+    async tally(m) { return tallyChunk(getChunk, m.cx, m.cz, m.box); },
+    async bodies(m) { const c = await getChunk(m.cx, m.cz); return c && chunkBodies(c); },
+    /** The game saved this world: new files, new region headers, and chunks to read again. */
+    async fresh(m) {
+      const to = (ents) => (ents ? (reader.ent ||= new DimReader({ kind: 'region', regions: [], mcc: [] })) : reader); for (const a of m.add) { const r = to(a.ents); (a.mcc ? r.mcc : r.map).set(a.x + ',' + a.z, a.e); }
+      for (const h of m.heads) { const r = to(h.ents), e = r.map.get(h.k); if (!e || !e.file || !e.file.url) continue; r.heads.set(h.k, Promise.resolve(h.h)); r.map.set(h.k, { ...e, file: { ...e.file, size: Number.MAX_SAFE_INTEGER } }); for (const k of diskBlocks.keys()) if (k.startsWith(e.file.url + '|')) diskBlocks.delete(k); } for (const k of m.chunks) cache.delete(k);
+    },
     async find(m) { const c = await getChunk(m.cx, m.cz).catch(() => null); return c ? findInChunk(c, m.q, m.max) : []; },
   };
   let chain = Promise.resolve();
   onmessage = ({ data: m }) => {
     const run = async () => {
       try {
-        const r = await ops[m.op](m), tr = []; if (r) for (const v of [r, r.solid, r.trans, r.px]) if (v instanceof ArrayBuffer) tr.push(v); else if (v && ArrayBuffer.isView(v)) tr.push(v.buffer);
+        const r = await ops[m.op](m), tr = []; if (r) for (const v of [r, r.solid, r.trans, r.px, r.ids]) if (v instanceof ArrayBuffer) tr.push(v); else if (v && ArrayBuffer.isView(v)) tr.push(v.buffer);
         postMessage({ id: m.id, r }, tr);
       } catch (e) { postMessage({ id: m.id, err: String((e && e.message) || e) }); }
     };
     // open/pack must finish before later jobs; meshing shares scratch buffers only between awaits, so jobs can interleave.
-    if (/^(open|pack|packAdd|libOpen)$/.test(m.op)) chain = chain.then(run); else chain.then(run);
+    if (/^(open|pack|packAdd|libOpen|fresh)$/.test(m.op)) chain = chain.then(run); else chain.then(run);
   };
 }

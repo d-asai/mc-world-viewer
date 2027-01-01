@@ -2,7 +2,7 @@
 // [what, label, key, a second key that works as long as it has no other job]
 const ACTIONS = [
   ['forward', 'Forward', 'KeyW', 'ArrowUp'], ['back', 'Back', 'KeyS', 'ArrowDown'], ['left', 'Left', 'KeyA', 'ArrowLeft'], ['right', 'Right', 'KeyD', 'ArrowRight'], ['up', 'Up', 'KeyE', 'Space'], ['down', 'Down', 'KeyQ', 'KeyC'], ['fast', 'Faster', 'ShiftLeft'],
-  ['map', '3D or map', 'KeyM'], ['measure', 'Measure', 'KeyR'], ['bookmark', 'Bookmark this place', 'KeyB'], ['panel', 'Show or hide inspector', 'KeyI'], ['zoomin', 'Zoom in', 'Equal', 'NumpadAdd'], ['zoomout', 'Zoom out', 'Minus', 'NumpadSubtract'],
+  ['map', '3D or map', 'KeyM'], ['measure', 'Measure', 'KeyR'], ['bookmark', 'Bookmark this place', 'KeyB'], ['panel', 'Show or hide inspector', 'KeyI'], ['walk', 'Walk around', 'KeyG'], ['film', 'Make a video', 'KeyV'], ['zoomin', 'Zoom in', 'Equal', 'NumpadAdd'], ['zoomout', 'Zoom out', 'Minus', 'NumpadSubtract'],
 ];
 const MOVES = new Set(['forward', 'back', 'left', 'right', 'up', 'down', 'fast']);
 /** Keys the browser, Windows or the page itself needs. */

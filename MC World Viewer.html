@@ -114,9 +114,24 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 /* skeletons */
 .skel{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 8px}.skel i{border-radius:5px;background:linear-gradient(90deg,var(--hover) 30%,var(--press) 50%,var(--hover) 70%) 0 0/300% 100%;animation:shim 1.4s linear infinite;height:12px}.skel i:first-child{width:32px;height:32px}@keyframes shim{from{background-position:100% 0}to{background-position:-50% 0}}
 
+/* videos, walking, planner, lists in a window */
+#film{position:fixed;z-index:3;left:var(--gap);top:calc(46px + 2*var(--gap) - 4px);width:min(330px,calc(100vw - 2*var(--gap)));max-height:calc(100vh - 130px);overflow-y:auto;border-radius:10px;padding:10px 12px 14px 14px;display:flex;flex-direction:column;gap:10px}#film h2 .tool{margin-left:auto}#film .list{max-height:232px;overflow-y:auto;flex:none;padding:0 8px;margin:0 -8px}#filmAdd{align-self:flex-start}
+.nth{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--go-soft);color:var(--go-text);font:600 12px var(--mono)}
+.tool[aria-pressed=true]{color:var(--go-text);background:var(--go-soft)}
+#walk{position:fixed;z-index:4;left:50%;bottom:var(--gap);transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:6px 6px 6px 14px;border-radius:10px;font-size:13px;color:var(--dim);max-width:calc(100vw - 2*var(--gap))}#walkMsg{display:flex;flex-wrap:wrap;gap:4px 16px}#walkMsg span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#cross{position:fixed;z-index:2;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none;mix-blend-mode:difference;background:linear-gradient(#fff,#fff) 50%/18px 2px no-repeat,linear-gradient(#fff,#fff) 50%/2px 18px no-repeat}
+body:has(#walk:not([hidden])) #help,body:has(#film:not([hidden])) #help,body:has(#measure:not([hidden])) #help{display:none}body:has(#walk:not([hidden])) #pill{display:none}
+.filming #gl{object-fit:contain;cursor:progress}.filming :is(#bar,#panel,#film,#pill,#marks,#help,#walk,#measure){visibility:hidden}
+.hint.under{margin:0 0 4px 28px;font-size:12px}.hint.warn{color:#fbbf6e}
+#plan{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field)}#planOut:empty{display:none}#planOut .hint{padding:4px 0}#plan .btn{align-self:flex-start}
+.weight{width:28px;height:6px;border-radius:3px;flex:none;background:linear-gradient(90deg,#ff7a66 var(--w),var(--press) var(--w))}
+.pick{display:flex;align-items:center;gap:10px;min-height:30px;font-size:13px;cursor:pointer}.pick span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick small{font:12px var(--mono);color:var(--dim)}.pick input{width:15px;height:15px;accent-color:var(--go);flex:none}#tlList{max-height:240px;overflow-y:auto}#tlList:empty{display:none}
+#sheet{margin:auto;width:min(620px,calc(100vw - 24px));max-height:min(720px,calc(100vh - 24px));padding:0;border-radius:12px;background:rgba(22,25,30,.96);color:var(--text)}#sheet::backdrop{background:rgba(13,15,18,.6)}#sheet[open]{display:flex;flex-direction:column}#sheet header{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--line)}#sheet header h2{flex:1;min-width:0;font-size:16px;overflow-wrap:anywhere}#shBody>*{flex:none}#shBody{overflow-y:auto;padding:14px 18px 20px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.withIcon{display:flex;align-items:center;gap:10px}#shBody td{padding:4px}#shBody td+td{white-space:nowrap;padding-left:16px}.soft{color:var(--dim)}.page{padding:10px 12px;border-radius:8px;background:var(--field)}.page small{color:var(--dim);font-size:12px}.page p{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+
 @media(max-width:1240px){#dims span,.seg[aria-label=View] span{display:none}.name b,.name small{max-width:150px}}
 @media(max-width:900px){#panel{width:348px}#tabs button{font-size:12px}}
-@media(max-width:720px){#bar{right:var(--gap)}#worldBtn{flex:1}.name{flex:1}.name b,.name small{max-width:none}#shot,#helpBtn,#bar hr{display:none}.seg button{padding:0 8px}#panel{width:auto;left:var(--gap);top:auto;height:56vh;z-index:5}#panel.shut{transform:translateY(calc(100% + var(--gap)))}#stBody{display:block;overflow-y:auto}.slots:not(.four):not(.auto){grid-template-columns:repeat(9,1fr)}.slots:not(.four):not(.auto) .slot{width:auto;height:34px}#measure{top:auto;bottom:calc(36px + 2*var(--gap))}#task i{width:60px}#stBody>div{overflow:visible}#stBody>div+div{border-left:0;border-top:1px solid var(--line)}.scroll{overflow:visible}.xyz b{min-width:4ch}#mine .item>.tool:not(.keep):not(.on){width:32px;opacity:1}}
+@media(max-width:720px){#bar{right:var(--gap)}#worldBtn{flex:1}.name{flex:1}.name b,.name small{max-width:none}#shot,#helpBtn,#filmBtn,#bar hr{display:none}.seg button{padding:0 8px}#panel{width:auto;left:var(--gap);top:auto;height:56vh;z-index:5}#panel.shut{transform:translateY(calc(100% + var(--gap)))}#stBody{display:block;overflow-y:auto}.slots:not(.four):not(.auto){grid-template-columns:repeat(9,1fr)}.slots:not(.four):not(.auto) .slot{width:auto;height:34px}#measure{top:auto;bottom:calc(36px + 2*var(--gap))}#task i{width:60px}#stBody>div{overflow:visible}#stBody>div+div{border-left:0;border-top:1px solid var(--line)}.scroll{overflow:visible}.xyz b{min-width:4ch}#mine .item>.tool:not(.keep):not(.on){width:32px;opacity:1}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:720px),(max-height:800px){body:has(#measure:not([hidden])) #help{display:none}}
 #tip[popover]{inset:0 auto auto 0;margin:0;overflow:visible}
@@ -137,6 +152,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   <div class="seg" role="group" aria-label="View"><button id="v3d" aria-pressed="true" data-tip="3D view" data-act="map"><i data-ic="cube"></i><span>3D</span></button><button id="vmap" aria-pressed="false" data-tip="Map" data-act="map"><i data-ic="map"></i><span>Map</span></button></div>
   <hr>
   <button id="rulerBtn" class="tool" aria-label="Measure" aria-expanded="false" aria-controls="measure" data-tip="Measure or select an area" data-act="measure"><i data-ic="ruler"></i></button>
+  <button id="walkBtn" class="tool" aria-label="Walk around" aria-pressed="false" data-tip="Walk around" data-act="walk"><i data-ic="walk"></i></button>
+  <button id="filmBtn" class="tool" aria-label="Make a video" aria-expanded="false" aria-controls="film" data-tip="Make a video" data-act="film"><i data-ic="film"></i></button>
   <button id="shot" class="tool" aria-label="Save image" data-tip="Save image"><i data-ic="camera"></i></button>
   <button id="helpBtn" class="tool" aria-label="Controls" aria-expanded="false" aria-controls="help" data-tip="Controls"><i data-ic="keyboard"></i></button>
   <button id="ptoggle" class="tool" aria-label="Inspector" aria-expanded="true" aria-controls="panel" data-tip="Inspector" data-act="panel"><i data-ic="drawer"></i></button>
@@ -153,7 +170,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   <div class="tab" id="t-inspect">
     <section>
       <h2>Chunk <span id="chFrom" class="tag"></span></h2>
-      <dl class="data"><dt>Chunk X, Z</dt><dd id="chAt"></dd><dt>Block in chunk</dt><dd id="chIn"></dd><dt>Region file</dt><dd id="chReg"></dd><dt>Biome</dt><dd id="chBiome" class="words"></dd><dt>Time spent here</dt><dd id="chSpent"></dd><dt>Block</dt><dd id="chBlock" class="words"></dd><dt>Camera</dt><dd id="chCam"></dd></dl>
+      <dl class="data"><dt>Chunk X, Z</dt><dd id="chAt"></dd><dt>Block in chunk</dt><dd id="chIn"></dd><dt>Region file</dt><dd id="chReg"></dd><dt>Biome</dt><dd id="chBiome" class="words"></dd><dt>Time spent here</dt><dd id="chSpent"></dd><dt>Slime chunk</dt><dd id="chSlime" class="words"></dd><dt>Block</dt><dd id="chBlock" class="words"></dd><dt>Camera</dt><dd id="chCam"></dd></dl>
     </section>
     <section>
       <h2>Selection <button class="tool small" id="selClose" aria-label="Clear selection" data-tip="Clear selection" data-key="Esc" hidden><i data-ic="close"></i></button></h2>
@@ -167,9 +184,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
       <label class="layer"><i data-ic="image"></i><span>Images, maps and paintings</span><input type="checkbox" role="switch" id="picOn" checked></label>
       <label class="layer" data-tip="Colours the map by how long players were around"><i data-ic="heat"></i><span>Time spent</span><input type="checkbox" role="switch" id="heatOn"></label>
       <div id="heatKey" hidden><span>0</span><i></i><span id="heatMax"></span></div>
+      <label class="layer" data-tip="Chunks where slimes spawn underground, worked out from the seed"><i data-ic="slime"></i><span>Slime chunks</span><input type="checkbox" role="switch" id="slimeOn"></label>
       <label class="layer"><i data-ic="grid"></i><span>Chunk borders</span><input type="checkbox" role="switch" id="gridOn"></label>
       <label class="layer"><i data-ic="cave"></i><span>Dark caves</span><input type="checkbox" role="switch" id="caves"></label>
       <label class="layer"><i data-ic="sun"></i><span>Sky</span><input type="checkbox" role="switch" id="skyOn"></label>
+      <label class="layer" id="liveRow" data-tip="Shows what Minecraft saves without opening the world again"><i data-ic="live"></i><span>Live view</span><input type="checkbox" role="switch" id="liveOn"></label>
+      <p id="liveMsg" class="hint under" role="status"></p>
     </section>
   </div>
   <div class="tab" id="t-places" hidden>
@@ -214,7 +234,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   </div>
   <div class="tab" id="t-find" hidden>
     <section>
-      <div id="findKinds" class="seg fill" role="group" aria-label="What to look for"><button data-kind="items">Items</button><button data-kind="blocks">Blocks</button><button data-kind="mobs">Mobs</button><button data-kind="starts">Structures</button><button data-kind="portals">Portals</button></div>
+      <div id="findKinds" class="seg fill" role="group" aria-label="What to look for"><button data-kind="items">Items</button><button data-kind="blocks">Blocks</button><button data-kind="mobs">Mobs</button><button data-kind="starts">Structures</button><button data-kind="portals">Portals</button><button data-kind="texts">Text</button></div>
+      <div id="plan" hidden><div id="planOut" class="list"></div><p id="planMsg" class="hint" role="status"></p><button id="planGo" class="btn">Plan a portal</button></div>
       <form id="find"><input type="search" id="findIn" autocomplete="off" spellcheck="false" aria-label="Search"><button id="findGo" class="btn">Find</button></form>
       <div id="findChips" class="chips" role="group" aria-label="Kinds to show" hidden></div>
       <p id="findMsg" class="hint" role="status"></p>
@@ -268,10 +289,33 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   </div>
   <div class="tab" id="t-world" hidden>
     <section><dl id="info" class="data"></dl></section>
+    <section id="backup" hidden>
+      <h2>Back up this world</h2>
+      <div class="btns"><button id="bkGo" class="btn main"><i data-ic="archive"></i>Back up now</button><button id="bkFolder" class="btn quiet" hidden>Change folder</button></div>
+      <p id="bkMsg" class="hint"></p>
+      <p class="hint">Saves everything as a .zip, with the Nether and the End. The world itself is not changed.</p>
+    </section>
+    <section>
+      <h2>Heaviest chunks</h2>
+      <div class="btns"><select id="lagKind" aria-label="What to sort by"></select></div>
+      <p id="lagMsg" class="hint" role="status"></p>
+      <div id="lagList" class="list"></div>
+      <label class="layer"><i data-ic="map"></i><span>Show them on the map</span><input type="checkbox" role="switch" id="lagOn"></label>
+    </section>
     <section>
       <h2>Save the map as an image</h2>
       <div class="btns"><select id="mapScale" aria-label="Size of the image"></select><button id="mapSave" class="btn"><i data-ic="download"></i>Save map</button></div>
       <p class="hint">This is the whole dimension you are in.<span id="mapPart" hidden> Small pieces far away from the rest are left out.</span> To save a part of it, or to export a build as a 3D model, select an area with <button id="toRuler" class="link">Measure</button>.</p>
+    </section>
+    <section>
+      <h2>Share the map as a website</h2>
+      <div>
+        <label class="layer"><i data-ic="globe"></i><span>All dimensions</span><input type="checkbox" role="switch" id="webAll" checked></label>
+        <label class="layer"><i data-ic="pin"></i><span>Bookmarks and waypoints</span><input type="checkbox" role="switch" id="webMarks" checked></label>
+        <label class="layer"><i data-ic="users"></i><span>Where players are</span><input type="checkbox" role="switch" id="webPlayers"></label>
+      </div>
+      <div class="btns"><select id="webScale" aria-label="Detail"><option value="0">Every block</option><option value="1">Half size</option><option value="2">Quarter size</option></select><button id="webGo" class="btn"><i data-ic="download"></i>Save website</button></div>
+      <p class="hint">A .zip with a map that anyone can move around in with a browser. Nothing is uploaded: you decide where it goes.</p>
     </section>
     <section>
       <h2>Compare with another copy</h2>
@@ -280,6 +324,13 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
       <div id="cmpKinds" class="chips" role="group" aria-label="Changes to show" hidden></div>
       <div id="cmpList" class="list"></div>
       <button id="cmpClear" class="btn quiet" hidden>Clear comparison</button>
+    </section>
+    <section>
+      <h2>Timelapse</h2>
+      <p id="tlMsg" class="hint"></p>
+      <div id="tlList"></div>
+      <div class="btns"><button id="tlAdd" class="btn quiet">Add .zip copies</button></div>
+      <div class="btns"><select id="tlSecs" aria-label="Time for each copy"><option value="0.5">Half a second each</option><option value="1" selected>1 second each</option><option value="2">2 seconds each</option><option value="4">4 seconds each</option></select><select id="tlSize" aria-label="Size of the video"></select><button id="tlGo" class="btn"><i data-ic="film"></i>Save video</button></div>
     </section>
   </div>
 </aside>
@@ -290,9 +341,22 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
   <div id="msBody" hidden>
     <dl class="data"><dt>Distance</dt><dd id="msDist"></dd><dt>Size X, Y, Z</dt><dd id="msSize"></dd><dt>Floor area</dt><dd id="msArea"></dd><dt>Volume</dt><dd id="msVol"></dd></dl>
     <div class="range"><label>From Y<input id="msLow" class="mono" inputmode="numeric" autocomplete="off"></label><label>To Y<input id="msHigh" class="mono" inputmode="numeric" autocomplete="off"></label></div>
-    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msBlend" class="btn" data-tip="Starts Blender with the model, its textures and daylight" hidden><i data-ic="cube"></i>Open in Blender</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file for 3D printers, 1 mm per block. It has no colours"><i data-ic="print"></i>3D print</button><button id="msAgain" class="btn quiet">Start over</button></div>
+    <div class="btns"><button id="msPng" class="btn" data-tip="The selected area, seen from above"><i data-ic="image"></i>Save image</button><button id="msBlend" class="btn" data-tip="Starts Blender with the model, its textures and daylight" hidden><i data-ic="cube"></i>Open in Blender</button><button id="msGlb" class="btn" data-tip="A .glb file with textures, for Blender and other 3D programs"><i data-ic="cube"></i>3D model</button><button id="msStl" class="btn" data-tip="A .stl file for 3D printers, 1 mm per block. It has no colours"><i data-ic="print"></i>3D print</button><button id="msSchem" class="btn" data-tip="A .schem file, to paste with WorldEdit in 1.13 or newer"><i data-ic="layers"></i>For WorldEdit</button><button id="msLitem" class="btn" data-tip="A .litematic file, to build or paste with the Litematica mod"><i data-ic="layers"></i>For Litematica</button><button id="msList" class="btn" data-tip="Everything you need to build this"><i data-ic="list"></i>Materials</button><button id="msAgain" class="btn quiet">Start over</button></div>
   </div>
 </div>
+
+<div id="film" class="glass" role="region" aria-label="Make a video" hidden>
+  <h2>Make a video <button class="tool small" id="filmClose" aria-label="Close" data-tip="Close" data-key="Esc"><i data-ic="close"></i></button></h2>
+  <p id="filmMsg" class="hint"></p>
+  <div id="filmList" class="list"></div>
+  <button id="filmAdd" class="btn"><i data-ic="plus"></i>Add this view</button>
+  <label class="row"><span>Length</span><output id="oFilmLen"></output><input type="range" id="filmLen" min="3" max="120"></label>
+  <div class="btns"><select id="filmSize" aria-label="Size of the video"></select><select id="filmFps" aria-label="Pictures per second"><option value="30">30 per second</option><option value="60">60 per second</option></select></div>
+  <div class="btns"><button id="filmSave" class="btn main"><i data-ic="download"></i>Save video</button><button id="filmPlay" class="btn">Preview</button></div>
+</div>
+
+<div id="cross" aria-hidden="true" hidden></div>
+<div id="walk" class="glass" role="status" hidden><span id="walkMsg"></span><button id="walkStop" class="btn">Stop walking</button></div>
 
 <div id="task" class="glass" role="status" hidden><span id="taskName"></span><i><b id="taskBar"></b></i><button id="taskStop" class="link">Cancel</button></div>
 
@@ -334,6 +398,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 </main>
 
 <dialog id="stats" class="glass" aria-labelledby="stName"><header><img id="stFace" alt="" hidden><h2 id="stName"></h2><div id="stView" class="seg" role="group" aria-label="What to show"><button data-view="inv">Inventory</button><button data-view="stats">Statistics</button></div><select id="stWho" aria-label="Player"></select><button id="stClose" class="tool" aria-label="Close"><i data-ic="close"></i></button></header><div id="stBody"></div></dialog>
+<dialog id="sheet" class="glass" aria-labelledby="shName"><header><h2 id="shName"></h2><div id="shTools" class="btns"></div><button id="shClose" class="tool" aria-label="Close"><i data-ic="close"></i></button></header><div id="shBody"></div></dialog>
 <div id="toast" class="glass" role="alert" hidden></div>
 <div id="dropper" hidden><p>Drop to open</p></div>
 <div id="tip" popover="manual" class="glass" role="tooltip" hidden></div>
@@ -341,8 +406,9 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}dt{co
 <input type="file" id="fDir" webkitdirectory hidden>
 <input type="file" id="fExtra" accept=".dat,.json,.txt,.db,.data,.yml" multiple hidden>
 <input type="file" id="fCompare" accept=".zip" multiple hidden>
+<input type="file" id="fLapse" accept=".zip" multiple hidden>
 <input type="file" id="fPack" accept=".jar,.zip" multiple hidden>
-<script id="core">const BUILT = '2026-12-30 22:17';
+<script id="core">const BUILT = '2027-01-01 23:31';
 // Generated by tools/gen_data.py - derived facts only (average colours, default states, biome tints).
 const PROP_DEFAULTS={"face":"wall","facing":"north","powered":"false","half":"bottom","hinge":"left","open":"false","east":"false","north":"false","south":"false","waterlogged":"false","west":"false","in_wall":"false","attached":"false","rotation":"0","distance":"7","persistent":"false","axis":"y","stage":"0","side_chain":"unconnected","type":"bottom","shape":"straight","up":"true","age":"0","leaves":"none","honey_level":"0","attachment":"floor","tilt":"none","occupied":"false","part":"foot","candles":"1","lit":"false","has_bottle_0":"false","has_bottle_1":"false","has_bottle_2":"false","down":"false","drag":"true","bites":"0","power":"0","sculk_sensor_phase":"inactive","signal_fire":"false","berries":"false","conditional":"false","slot_0_occupied":"false","slot_1_occupied":"false","slot_2_occupied":"false","slot_3_occupied":"false","slot_4_occupied":"false","slot_5_occupied":"false","mode":"compare","level":"0","copper_golem_pose":"standing","hanging":"false","crafting":"false","orientation":"north_up","triggered":"false","creaking_heart_state":"uprooted","natural":"false","inverted":"false","cracked":"false","hydration":"0","eye":"false","moisture":"0","snowy":"false","enabled":"true","has_record":"false","segment_amount":"1","has_book":"false","instrument":"harp","note":"0","tip":"true","bottom":"true","flower_amount":"1","extended":"false","short":"false","thickness":"tip","vertical_direction":"up","delay":"1","locked":"false","charges":"0","bloom":"false","can_summon":"false","shrieking":"false","pickles":"1","hatch":"0","layers":"1","dusted":"0","unstable":"false","ominous":"false","trial_spawner_state":"inactive","disarmed":"false","eggs":"1","vault_state":"inactive"};
 const BLOCK_DEFAULTS={"acacia_door":{"half":"lower"},"activator_rail":{"shape":"north_south"},"amethyst_cluster":{"facing":"up"},"andesite_wall":{"east":"none","north":"none","south":"none","west":"none"},"bamboo_door":{"half":"lower"},"birch_door":{"half":"lower"},"black_shulker_box":{"facing":"up"},"blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"blue_shulker_box":{"facing":"up"},"brain_coral":{"waterlogged":"true"},"brain_coral_fan":{"waterlogged":"true"},"brain_coral_wall_fan":{"waterlogged":"true"},"brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"brown_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"brown_shulker_box":{"facing":"up"},"bubble_coral":{"waterlogged":"true"},"bubble_coral_fan":{"waterlogged":"true"},"bubble_coral_wall_fan":{"waterlogged":"true"},"campfire":{"lit":"true"},"cherry_door":{"half":"lower"},"chest":{"type":"single"},"chorus_plant":{"up":"false"},"cobbled_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"conduit":{"waterlogged":"true"},"copper_chest":{"type":"single"},"copper_door":{"half":"lower"},"crimson_door":{"half":"lower"},"cyan_shulker_box":{"facing":"up"},"dark_oak_door":{"half":"lower"},"dead_brain_coral":{"waterlogged":"true"},"dead_brain_coral_fan":{"waterlogged":"true"},"dead_brain_coral_wall_fan":{"waterlogged":"true"},"dead_bubble_coral":{"waterlogged":"true"},"dead_bubble_coral_fan":{"waterlogged":"true"},"dead_bubble_coral_wall_fan":{"waterlogged":"true"},"dead_fire_coral":{"waterlogged":"true"},"dead_fire_coral_fan":{"waterlogged":"true"},"dead_fire_coral_wall_fan":{"waterlogged":"true"},"dead_horn_coral":{"waterlogged":"true"},"dead_horn_coral_fan":{"waterlogged":"true"},"dead_horn_coral_wall_fan":{"waterlogged":"true"},"dead_tube_coral":{"waterlogged":"true"},"dead_tube_coral_fan":{"waterlogged":"true"},"dead_tube_coral_wall_fan":{"waterlogged":"true"},"deepslate_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"deepslate_tile_wall":{"east":"none","north":"none","south":"none","west":"none"},"detector_rail":{"shape":"north_south"},"diorite_wall":{"east":"none","north":"none","south":"none","west":"none"},"end_rod":{"facing":"up"},"end_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"exposed_copper_chest":{"type":"single"},"exposed_copper_door":{"half":"lower"},"exposed_lightning_rod":{"facing":"up"},"fire":{"up":"false"},"fire_coral":{"waterlogged":"true"},"fire_coral_fan":{"waterlogged":"true"},"fire_coral_wall_fan":{"waterlogged":"true"},"glow_lichen":{"up":"false"},"granite_wall":{"east":"none","north":"none","south":"none","west":"none"},"gray_shulker_box":{"facing":"up"},"green_shulker_box":{"facing":"up"},"hopper":{"facing":"down"},"horn_coral":{"waterlogged":"true"},"horn_coral_fan":{"waterlogged":"true"},"horn_coral_wall_fan":{"waterlogged":"true"},"iron_door":{"half":"lower"},"jungle_door":{"half":"lower"},"large_amethyst_bud":{"facing":"up"},"large_fern":{"half":"lower"},"light":{"level":"15"},"light_blue_shulker_box":{"facing":"up"},"light_gray_shulker_box":{"facing":"up"},"lightning_rod":{"facing":"up"},"lilac":{"half":"lower"},"lime_shulker_box":{"facing":"up"},"magenta_shulker_box":{"facing":"up"},"mangrove_door":{"half":"lower"},"medium_amethyst_bud":{"facing":"up"},"mossy_cobblestone_wall":{"east":"none","north":"none","south":"none","west":"none"},"mossy_stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"moving_piston":{"type":"normal"},"mud_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"mushroom_stem":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"nether_portal":{"axis":"x"},"oak_door":{"half":"lower"},"observer":{"facing":"south"},"orange_shulker_box":{"facing":"up"},"oxidized_copper_chest":{"type":"single"},"oxidized_copper_door":{"half":"lower"},"oxidized_lightning_rod":{"facing":"up"},"pale_moss_carpet":{"east":"none","north":"none","south":"none","west":"none"},"pale_oak_door":{"half":"lower"},"peony":{"half":"lower"},"pink_shulker_box":{"facing":"up"},"piston_head":{"type":"normal"},"pitcher_crop":{"half":"lower"},"pitcher_plant":{"half":"lower"},"polished_blackstone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_blackstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_deepslate_wall":{"east":"none","north":"none","south":"none","west":"none"},"polished_tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"powder_snow_cauldron":{"level":"1"},"powered_rail":{"shape":"north_south"},"prismarine_wall":{"east":"none","north":"none","south":"none","west":"none"},"purple_shulker_box":{"facing":"up"},"rail":{"shape":"north_south"},"red_mushroom_block":{"down":"true","east":"true","north":"true","south":"true","west":"true"},"red_nether_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"red_shulker_box":{"facing":"up"},"redstone_torch":{"lit":"true"},"redstone_wall_torch":{"lit":"true"},"redstone_wire":{"east":"none","north":"none","south":"none","west":"none"},"resin_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"resin_clump":{"up":"false"},"rose_bush":{"half":"lower"},"sandstone_wall":{"east":"none","north":"none","south":"none","west":"none"},"scaffolding":{"bottom":"false"},"sculk_vein":{"up":"false"},"sea_pickle":{"waterlogged":"true"},"shulker_box":{"facing":"up"},"small_amethyst_bud":{"facing":"up"},"small_dripleaf":{"half":"lower"},"soul_campfire":{"lit":"true"},"spruce_door":{"half":"lower"},"stone_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"structure_block":{"mode":"load"},"sunflower":{"half":"lower"},"tall_grass":{"half":"lower"},"tall_seagrass":{"half":"lower"},"test_block":{"mode":"start"},"trapped_chest":{"type":"single"},"tube_coral":{"waterlogged":"true"},"tube_coral_fan":{"waterlogged":"true"},"tube_coral_wall_fan":{"waterlogged":"true"},"tuff_brick_wall":{"east":"none","north":"none","south":"none","west":"none"},"tuff_wall":{"east":"none","north":"none","south":"none","west":"none"},"vine":{"up":"false"},"warped_door":{"half":"lower"},"water_cauldron":{"level":"1"},"waxed_copper_chest":{"type":"single"},"waxed_copper_door":{"half":"lower"},"waxed_exposed_copper_chest":{"type":"single"},"waxed_exposed_copper_door":{"half":"lower"},"waxed_exposed_lightning_rod":{"facing":"up"},"waxed_lightning_rod":{"facing":"up"},"waxed_oxidized_copper_chest":{"type":"single"},"waxed_oxidized_copper_door":{"half":"lower"},"waxed_oxidized_lightning_rod":{"facing":"up"},"waxed_weathered_copper_chest":{"type":"single"},"waxed_weathered_copper_door":{"half":"lower"},"waxed_weathered_lightning_rod":{"facing":"up"},"weathered_copper_chest":{"type":"single"},"weathered_copper_door":{"half":"lower"},"weathered_lightning_rod":{"facing":"up"},"white_shulker_box":{"facing":"up"},"yellow_shulker_box":{"facing":"up"}};
@@ -1839,9 +1905,10 @@ const SKIP_SURVEY = new Set([...SKIP_BOTH, 'Sections', 'sections']), SKIP_SURVEY
 function surveyChunk(u8, cx, cz, o) {
   const text = LATIN.decode(u8), modern = text.includes('block_states') || text.includes('Palette') || text.includes('BlockStates'), portal = text.includes('nether_portal') || !modern;
   const r = NBT.parse(u8, portal ? SKIP_SURVEY_PORTAL : SKIP_SURVEY), L = r.Level || r, ents = Array.isArray(L.Entities) ? L.Entities : null, be = L.block_entities || L.TileEntities, st = L.structures || L.Structures;
-  if (ents && ents.length) surveyEntities(ents, o);
-  if (Array.isArray(be)) for (const t of be) { if (!t || t.x === undefined) continue; const id = snake(noMc(t.id || '')); if (/sign$/.test(id)) continue; const items = itemTotals(t); if (items.length) o.boxes.push([id, t.x, t.y, t.z, items]); }
+  if (ents && ents.length) surveyEntities(ents, o, text.includes('pages')); const books = text.includes('pages');
+  if (Array.isArray(be)) for (const t of be) { if (!t || t.x === undefined) continue; const id = snake(noMc(t.id || '')); if (/sign$/.test(id)) { const l = signLines(t); if (l.length) o.texts.push(['sign', t.x, t.y, t.z, l.join('\n')]); continue; } if (books) booksIn(t, (b) => o.texts.push(['book', t.x, t.y, t.z, b.pages.join('\n\n'), b.title, b.by, id])); const items = itemTotals(t); if (items.length) o.boxes.push([id, t.x, t.y, t.z, items]); }
   const starts = st && (st.starts || st.Starts); if (starts) for (const k in starts) { const s = structureStart(k, starts[k], cx, cz); if (s) o.starts.push(s); }
+  const size = o.bytes || 0, tiles = Array.isArray(be) ? be.length : 0, hop = tiles ? be.filter((t) => /hopper/i.test(t.id || '')).length : 0; if (tiles || size > 24576) o.load.push(cx, cz, 0, 0, 0, tiles, hop, size); if (ents) entityLoad(ents, cx, cz, o);
   const time = Number(L.InhabitedTime ?? L.inhabited_time ?? 0); if (time > 0) o.heat.push(cx, cz, time);
   if (!portal) return; const put = (x, y, z) => o.portals.push(cx * 16 + x, y, cz * 16 + z), secs = L.sections || L.Sections;
   if (Array.isArray(secs)) for (const s of secs) {
@@ -1850,15 +1917,18 @@ function surveyChunk(u8, cx, cz, o) {
     else if (s.Blocks && !(s.Palette instanceof Int32Array)) for (let i = s.Blocks.indexOf(90); i >= 0; i = s.Blocks.indexOf(90, i + 1)) put(i & 15, s.Y * 16 + (i >> 8), (i >> 4) & 15);
   } else if (L.Blocks && L.Blocks.length >= 32768) { const H = L.Blocks.length >> 8; for (let i = L.Blocks.indexOf(90); i >= 0; i = L.Blocks.indexOf(90, i + 1)) put(((i / H) | 0) >> 4, i % H, ((i / H) | 0) & 15); }
 }
-function surveyEntities(list, o) {
+/** [chunk x, z, mobs, dropped items, other entities, block entities, hoppers, bytes in the file], eight numbers per entry. */
+function entityLoad(list, cx, cz, o) { const n = [0, 0, 0]; const count = (l) => { for (const e of l) { if (!e || !e.id) continue; if (Array.isArray(e.Passengers)) count(e.Passengers); n[e.HurtTime !== undefined && !/armor_?stand/i.test(e.id) ? 0 : /^(minecraft:)?item$/i.test(e.id) ? 1 : 2]++; } }; count(list); if (n[0] + n[1] + n[2]) o.load.push(cx, cz, ...n, 0, 0, 0); }
+function surveyEntities(list, o, books) {
+  if (books) for (const e of list) if (e && e.Pos) booksIn(e, (b) => o.texts.push(['book', Math.floor(e.Pos[0]), Math.floor(e.Pos[1]), Math.floor(e.Pos[2]), b.pages.join('\n\n'), b.title, b.by, mobId(e.id || ''), 1]));
   o.pics.push(...hangingPics(list)); mobsIn(list, o.mobs);
   const holders = (l) => { for (const e of l) { if (!e || !e.Pos) continue; if (Array.isArray(e.Passengers)) holders(e.Passengers); const items = itemTotals(e.HurtTime !== undefined && !/armor_?stand/i.test(e.id) ? e.Items : { ...e, Passengers: null }); if (items.length) o.boxes.push([mobId(e.id || ''), Math.floor(e.Pos[0]), Math.floor(e.Pos[1]), Math.floor(e.Pos[2]), items, 1]); } }; holders(list);
 }
 /** Part of a region file (terrain or entities), or a list of Alpha chunk files. */
 async function surveyRegion(m) {
-  const o = { pics: [], boxes: [], mobs: [], starts: [], portals: [], heat: [], bad: 0 }, look = (u, cx, cz) => { if (!u || !u.length) return; if (!m.ents) return surveyChunk(u, cx, cz, o); const r = NBT.parse(u, SKIP_SURVEY); if (Array.isArray(r.Entities)) surveyEntities(r.Entities, o); };
+  const o = { pics: [], boxes: [], mobs: [], starts: [], portals: [], heat: [], texts: [], load: [], bad: 0 }, look = (u, cx, cz) => { if (!u || !u.length) return; if (!m.ents) return surveyChunk(u, cx, cz, o); const r = NBT.parse(u, SKIP_SURVEY); if (Array.isArray(r.Entities)) { surveyEntities(r.Entities, o, LATIN.decode(u).includes('pages')); entityLoad(r.Entities, cx, cz, o); } };
   if (m.alpha) { for (const r of m.alpha) try { look(await autoInflate(await readEntry(r.e)), r.x, r.z); } catch (e) { o.bad++; } return o; }
-  const r = new DimReader({ kind: 'region', regions: [m.r], mcc: m.mcc }); for (let k = m.from; k < m.to; k++) { const cx = m.r.x * 32 + (k & 31), cz = m.r.z * 32 + (k >> 5); try { look(await r.raw(cx, cz), cx, cz); } catch (e) { o.bad++; } } return o;
+  const r = new DimReader({ kind: 'region', regions: [m.r], mcc: m.mcc }); for (const k of m.only || Array.from({ length: m.to - m.from }, (_, i) => m.from + i)) { const cx = m.r.x * 32 + (k & 31), cz = m.r.z * 32 + (k >> 5); try { const h = m.ents ? null : await r.head(m.r.x + ',' + m.r.z); o.bytes = h && h.length > k * 4 + 3 ? h[k * 4 + 3] * 4096 : 0; look(await r.raw(cx, cz), cx, cz); } catch (e) { o.bad++; } } return o;
 }
 
 /** Portal blocks [x, y, z, x, y, z, ...] -> portals: { min, size, axis, at }. */
@@ -2312,6 +2382,282 @@ class StlBuilder {
   finish() { const head = new Uint8Array(84); head.set(new TextEncoder().encode('Made with MC World Viewer, 1 mm per block')); new DataView(head.buffer).setUint32(80, this.quads * 2, true); return [head, ...this.parts]; }
 }
 
+// ---------- slime chunks, planned portals, written text and changes while the game runs ----------
+/** Chunks where slimes spawn underground, for a 32 x 32 chunk region: 1024 times 0 or 1. The same sum the game does with its seed. */
+function slimeRegion(seed, rx, rz) {
+  const o = new Uint8Array(1024), S = BigInt.asIntN(64, BigInt(seed)), K = 0x5deece66dn, M = (1n << 48n) - 1n;
+  for (let i = 0; i < 1024; i++) {
+    const x = rx * 32 + (i & 31), z = rz * 32 + (i >> 5), a = S + BigInt(Math.imul(Math.imul(x, x), 4987142)) + BigInt(Math.imul(x, 5947611)) + BigInt(Math.imul(z, z)) * 4392871n + BigInt(Math.imul(z, 389711)); let r = ((a ^ 987234911n) ^ K) & M, v, b;
+    do { r = (r * K + 11n) & M; b = Number(r >> 17n); v = b % 10; } while (b - v + 9 > 0x7fffffff); o[i] = v === 0 ? 1 : 0;
+  } return o;
+}
+
+/** What happens to a portal built at `at`. here and there: portals of this and the other dimension. */
+function planPortal(at, here, there, fromNether, dataVersion) {
+  const mk = (p) => ({ min: [...p], size: [2, 3, 1], axis: 'x', at: [...p], planned: true }), p = mk(at), now = portalLink(p, there, fromNether, dataVersion), y = Math.max(fromNether ? -60 : 32, Math.min(fromNether ? 310 : 120, at[1])), want = mk([now.to[0], y, now.to[2]]), all = there.concat(want), fwd = portalLink(p, all, fromNether, dataVersion).portal, back = portalLink(want, here.concat(p), !fromNether, dataVersion).portal, old = now.portal && portalLink(now.portal, here.concat(p), !fromNether, dataVersion).portal;
+  return { to: want.at, now: now.portal, nowBack: !!now.portal && old === p, both: fwd === want && back === p, rival: fwd !== want ? { portal: fwd, side: 'there' } : back !== p ? { portal: back, side: 'here' } : null };
+}
+
+/** Everything written on a sign, as lines. */
+const signLines = (t) => (t.front_text || t.back_text ? [t.front_text, t.back_text].flatMap((s) => (s && Array.isArray(s.messages) ? s.messages : [])) : [t.Text1, t.Text2, t.Text3, t.Text4]).map(plainText).filter(Boolean);
+/** Every written book inside a piece of data, however deep. add({ title, by, pages }) */
+function booksIn(v, add, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 16 || ArrayBuffer.isView(v) || v instanceof LongArr) return; if (Array.isArray(v)) { for (const x of v) booksIn(x, add, depth + 1); return; }
+  const one = (p) => plainText(p && typeof p === 'object' && p.raw !== undefined ? p.raw : p), t = v.tag, c = v.components; if (v.id !== undefined && (v.id === 387 || v.id === 386 || /writ(ten|able)_book$/.test(v.id))) { const w = c && typeof c === 'object' && (c['minecraft:written_book_content'] || c['minecraft:writable_book_content']), pages = (w && w.pages) || (t && t.pages); if (Array.isArray(pages)) { const text = pages.map(one).filter(Boolean); if (text.length) add({ title: one((w && w.title) || (t && t.title) || ''), by: String((w && w.author) || (t && t.author) || ''), pages: text }); } return; }
+  for (const k in v) if (v[k] && typeof v[k] === 'object') booksIn(v[k], add, depth + 1);
+}
+
+/** Chunks that were written again between two headers of a region file. Each header lists where every chunk is and when it was saved. since: also counts chunks saved after this second when there is no older header. */
+function savedAgain(old, now, since) {
+  const o = [], D = (u) => new DataView(u.buffer, u.byteOffset, u.length), a = old && D(old), b = D(now); for (let i = 0; i < 1024; i++) { const p = b.getUint32(i * 4), t = b.getUint32(4096 + i * 4); if (!p) continue; if (a ? p !== a.getUint32(i * 4) || t !== a.getUint32(4096 + i * 4) : t >= since) o.push(i); } return o;
+}
+
+// ---------- schematics and material lists: blocks of a selected area, to build again somewhere else ----------
+/** Writes NBT. Long arrays go in as parts of their own, so nothing big is copied twice. */
+class NbtOut {
+  constructor() { this.parts = []; this.u8 = new Uint8Array(1 << 16); this.dv = new DataView(this.u8.buffer); this.n = 0; }
+  room(k) { if (this.n + k <= this.u8.length) return; this.flush(); if (k > this.u8.length) { this.u8 = new Uint8Array(k); this.dv = new DataView(this.u8.buffer); } }
+  flush() { if (this.n) this.parts.push(this.u8.slice(0, this.n)); this.n = 0; }
+  byte(v) { this.room(1); this.u8[this.n++] = v; }
+  int(v) { this.room(4); this.dv.setInt32(this.n, v); this.n += 4; }
+  text(s) { const b = new TextEncoder().encode(s); this.room(b.length + 2); this.dv.setUint16(this.n, b.length); this.u8.set(b, this.n + 2); this.n += b.length + 2; }
+  raw(b) { this.room(b.length); this.u8.set(b, this.n); this.n += b.length; }
+  tag(t, name) { this.byte(t); this.text(name); }
+  open(name) { this.tag(10, name); } // closed again by end()
+  end() { this.byte(0); }
+  putShort(name, v) { this.tag(2, name); this.room(2); this.dv.setInt16(this.n, v); this.n += 2; }
+  putInt(name, v) { this.tag(3, name); this.int(v); }
+  putLong(name, v) { this.tag(4, name); this.room(8); this.dv.setBigInt64(this.n, BigInt(v)); this.n += 8; }
+  putText(name, v) { this.tag(8, name); this.text(v); }
+  putInts(name, l) { this.tag(11, name); this.int(l.length); for (const v of l) this.int(v); }
+  putXYZ(name, [x, y, z]) { this.open(name); this.putInt('x', x); this.putInt('y', y); this.putInt('z', z); this.end(); }
+  list(name, type, n) { this.tag(9, name); this.byte(n ? type : 0); this.int(n); }
+  /** A byte array (7) or long array (12) from bytes that are already in place. */
+  big(t, name, u8) { this.tag(t, name); this.int(t === 12 ? u8.length / 8 : u8.length); this.flush(); this.parts.push(u8); }
+  gzip() { this.flush(); return new Response(new Blob(this.parts).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
+}
+
+/** Block entities of a chunk as the bytes they were saved with: [{ id, x, y, z, parts }]. Reading and writing them again would lose which number types they use. */
+function rawBlockEntities(u8) {
+  const n = new NBT(u8), out = []; if (n.b[n.p++] !== 10) return out; n.str();
+  const walk = () => {
+    for (;;) {
+      const t = n.b[n.p++]; if (!t) return; const k = n.str(); if (t === 10 && k === 'Level') { walk(); continue; } if (t !== 9 || !/^(block_entities|TileEntities)$/.test(k) || n.b[n.p] !== 10) { n.skip(t); continue; }
+      const count = n.dv.getInt32(n.p + 1); n.p += 5;
+      for (let i = 0; i < count; i++) { const o = { parts: [] }; for (;;) { const at = n.p, e = n.b[n.p++]; if (!e) break; const name = n.str(); if ((e === 3 && /^[xyz]$/.test(name)) || (e === 8 && name === 'id')) o[name] = n.val(e); else { n.skip(e); if (name !== 'keepPacked') o.parts.push(u8.slice(at, n.p)); } } if (o.id && o.x !== undefined) out.push(o); }
+    }
+  }; walk(); return out;
+}
+
+// Names that blocks had before a game version. Everything is kept under today's names while the world is open.
+const NAME_SINCE = { short_grass: [3698, 'grass'], dirt_path: [2724, 'grass_path'], iron_chain: [4554, 'chain'], oak_sign: [1952, 'sign'], oak_wall_sign: [1952, 'wall_sign'], smooth_stone_slab: [1952, 'stone_slab'] }, FLAT = 1451, FOR_OLD = 1631;
+/** A block as the given game version writes it: { name, props }, or null when nobody could place it. */
+function blockFor(id, version) {
+  let n = stateName[id], p = stateProps[id]; if (/^unknown_\d+$/.test(n)) return null; const r = NAME_SINCE[n]; if (r && version < r[0]) n = r[1]; if (!n.includes(':')) n = 'minecraft:' + n;
+  if (/_wall$/.test(n) && !/^minecraft:.*(sign|banner|head|torch|fan)/.test(n)) { p = { ...p }; for (const d of ['north', 'east', 'south', 'west']) { if (version < 2566) { if (/^(low|tall|none)$/.test(p[d])) p[d] = String(p[d] !== 'none'); } else if (/^(true|false)$/.test(p[d])) p[d] = p[d] === 'true' ? 'low' : 'none'; } }
+  if (p.data !== undefined && Object.keys(p).length === 1) p = {}; return { name: n, props: p }; // "data" is the number a mod block had before 1.13
+}
+const blockText = (b) => { const k = Object.keys(b.props).sort(); return b.name + (k.length ? '[' + k.map((q) => `${q}=${b.props[q]}`).join() + ']' : ''); };
+
+/** The blocks of one chunk inside a box, in a worker: { at, size, ids, pal: [[name, props]], be }. ids run x first, then z, then y. */
+async function grabChunk(getChunk, reader, cx, cz, box, version, contents) {
+  const c = await getChunk(cx, cz); if (!c) return null; const X0 = Math.max(box[0], cx * 16), X1 = Math.min(box[3], cx * 16 + 15), Z0 = Math.max(box[2], cz * 16), Z1 = Math.min(box[5], cz * 16 + 15), Y0 = Math.max(box[1], c.minY), Y1 = Math.min(box[4], c.maxY - 1); if (X1 < X0 || Z1 < Z0 || Y1 < Y0) return null;
+  const w = X1 - X0 + 1, l = Z1 - Z0 + 1, h = Y1 - Y0 + 1, ids = new Uint16Array(w * l * h), at = new Map([[0, 0]]), pal = [['minecraft:air', {}]]; let fix = null;
+  if (c.legacy) { // fences, stairs and doors did not store how they connect
+    const nb = await Promise.all([-1, 0, 1].flatMap((dz) => [-1, 0, 1].map((dx) => (dx || dz ? getChunk(cx + dx, cz + dz).catch(() => null) : c)))), H = h + 2, size = H * PA; fix = new Uint16Array(size);
+    for (let y = -1; y <= h; y++) for (let z = -1; z < 17; z++) for (let x = -1; x < 17; x++) { const q = nb[((z + 16) >> 4) * 3 + ((x + 16) >> 4)], v = q ? q.block(x & 15, Y0 + y, z & 15) : 0; if (v) { stateInfo(v); fix[(y + 1) * PA + (z + 1) * PW + x + 1] = v; } }
+  }
+  const id = (x, y, z) => { if (!fix) return c.block(x & 15, y, z & 15); const i = (y - Y0 + 1) * PA + ((z & 15) + 1) * PW + (x & 15) + 1, v = fix[i]; if (!v || !stateInfo(v).fix) return v; const keep = padId; padId = fix; try { return legacyFix(v, i); } finally { padId = keep; } };
+  let i = 0, lost = 0; for (let y = Y0; y <= Y1; y++) for (let z = Z0; z <= Z1; z++) for (let x = X0; x <= X1; x++, i++) { const v = id(x, y, z); if (!v) continue; let k = at.get(v); if (k === undefined) { const b = blockFor(v, version); k = b ? pal.push([b.name, b.props]) - 1 : 0; at.set(v, k); } if (!k) lost++; ids[i] = k; }
+  let be = [], left = 0; if (contents && c.be.length) { const inside = (t) => t.x >= X0 && t.x <= X1 && t.y >= Y0 && t.y <= Y1 && t.z >= Z0 && t.z <= Z1, dv = c.dataVersion || 0; if (dv >= FLAT && dv >= 3818 === version >= 3818 && reader.dim.kind === 'region') be = rawBlockEntities(await reader.raw(cx, cz)).filter(inside); else left = c.be.filter(inside).length; }
+  return { at: [X0, Y0, Z0], size: [w, h, l], ids, pal, be, left, lost };
+}
+/** How often each block state occurs in the box, in a worker: [[name, props, count]]. */
+async function tallyChunk(getChunk, cx, cz, box) {
+  const c = await getChunk(cx, cz); if (!c) return []; const n = new Map(), x0 = Math.max(0, box[0] - cx * 16), x1 = Math.min(15, box[3] - cx * 16), z0 = Math.max(0, box[2] - cz * 16), z1 = Math.min(15, box[5] - cz * 16);
+  for (let y = Math.max(box[1], c.minY); y <= Math.min(box[4], c.maxY - 1); y++) { const s = c.sec(y >> 4); if (!s || !s.b) { y |= 15; continue; } for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const v = s.b[((y & 15) << 8) | (z << 4) | x]; if (v) n.set(v, (n.get(v) || 0) + 1); } }
+  return [...n].map(([v, k]) => [stateName[v], Object.fromEntries(Object.entries(BLOCK_DEFAULTS[stateName[v]] || {}).concat(Object.entries(stateProps[v]))), k]);
+}
+
+/** Collects grabbed chunks into one area and writes it as a file. */
+class Schematic {
+  constructor(lo, hi) { this.lo = lo; this.size = [0, 1, 2].map((i) => hi[i] - lo[i] + 1); const [w, h, l] = this.size; this.ids = new Uint16Array(w * h * l); this.pal = ['minecraft:air']; this.blocks = [{ name: 'minecraft:air', props: {} }]; this.at = new Map([['minecraft:air', 0]]); this.be = []; this.count = 0; this.left = 0; this.lost = 0; }
+  add(g) {
+    const to = g.pal.map(([name, props]) => { const b = { name, props }, t = blockText(b); let i = this.at.get(t); if (i === undefined) { i = this.pal.push(t) - 1; this.blocks.push(b); this.at.set(t, i); } return i; }); if (this.pal.length > 65535) throw new Error('That area has too many different blocks for one file.');
+    const [W, , L] = this.size, [w, h, l] = g.size, [ax, ay, az] = g.at.map((v, i) => v - this.lo[i]); let i = 0; for (let y = 0; y < h; y++) for (let z = 0; z < l; z++) { let o = ((ay + y) * L + az + z) * W + ax; for (let x = 0; x < w; x++, i++, o++) { const v = to[g.ids[i]]; if (v) { this.ids[o] = v; this.count++; } } }
+    for (const t of g.be) this.be.push({ id: t.id, pos: [t.x, t.y, t.z].map((v, k) => v - this.lo[k]), parts: t.parts }); this.left += g.left; this.lost += g.lost;
+  }
+  /** WorldEdit and FastAsyncWorldEdit: the Sponge format, version 2. */
+  schem(version) {
+    const [w, h, l] = this.size, n = this.ids, o = new NbtOut(); if (Math.max(w, h, l) > 65535) throw new Error('That area is too long for one file.'); let size = 0; for (let i = 0; i < n.length; i++) size += n[i] < 128 ? 1 : n[i] < 16384 ? 2 : 3; const data = new Uint8Array(size); let p = 0; for (let i = 0; i < n.length; i++) { let v = n[i]; while (v > 127) { data[p++] = (v & 127) | 128; v >>>= 7; } data[p++] = v; }
+    o.open('Schematic'); o.putInt('Version', 2); o.putInt('DataVersion', version); o.putShort('Width', w); o.putShort('Height', h); o.putShort('Length', l); o.putInts('Offset', [0, 0, 0]); o.putInt('PaletteMax', this.pal.length); o.open('Palette'); this.pal.forEach((t, i) => o.putInt(t, i)); o.end(); o.big(7, 'BlockData', data);
+    o.list('BlockEntities', 10, this.be.length); for (const t of this.be) { o.putText('Id', t.id); o.putInts('Pos', t.pos); for (const b of t.parts) o.raw(b); o.end(); } o.end(); return o.gzip();
+  }
+  /** Litematica. Its numbers lie in 64-bit pieces with no gaps, the lowest bits first. */
+  litematic(version, name) {
+    const o = new NbtOut(), n = this.ids, bits = Math.max(2, bitsFor(this.pal.length)), longs = Math.ceil((n.length * bits) / 64), u = new Uint32Array(longs * 2 + 1); for (let i = 0; i < n.length; i++) { const v = n[i]; if (!v) continue; const b = i * bits, k = Math.floor(b / 32), s = b % 32; u[k] |= v << s; if (s + bits > 32) u[k + 1] |= v >>> (32 - s); }
+    const data = new Uint8Array(longs * 8), dv = new DataView(data.buffer); for (let i = 0; i < longs; i++) { dv.setUint32(i * 8, u[i * 2 + 1]); dv.setUint32(i * 8 + 4, u[i * 2]); } const now = Date.now();
+    o.open(''); o.putInt('MinecraftDataVersion', version); o.putInt('Version', 6); o.putInt('SubVersion', 1); o.open('Metadata'); o.putText('Name', name); o.putText('Author', ''); o.putText('Description', 'Made with MC World Viewer'); o.putInt('RegionCount', 1); o.putInt('TotalVolume', n.length); o.putInt('TotalBlocks', this.count); o.putLong('TimeCreated', now); o.putLong('TimeModified', now); o.putXYZ('EnclosingSize', this.size); o.end();
+    o.open('Regions'); o.open(name); o.putXYZ('Position', [0, 0, 0]); o.putXYZ('Size', this.size); o.list('BlockStatePalette', 10, this.blocks.length); for (const b of this.blocks) { o.putText('Name', b.name); const k = Object.keys(b.props); if (k.length) { o.open('Properties'); for (const q of k) o.putText(q, String(b.props[q])); o.end(); } o.end(); } o.big(12, 'BlockStates', data);
+    o.list('TileEntities', 10, this.be.length); for (const t of this.be) { o.putText('id', t.id); ['x', 'y', 'z'].forEach((a, i) => o.putInt(a, t.pos[i])); for (const b of t.parts) o.raw(b); o.end(); } for (const k of ['Entities', 'PendingBlockTicks', 'PendingFluidTicks']) o.list(k, 10, 0); o.end(); o.end(); o.end(); return o.gzip();
+  }
+}
+
+// ---- what you need to build it ----
+const MADE_OF = { redstone_wire: 'redstone', tripwire: 'string', wheat: 'wheat_seeds', carrots: 'carrot', potatoes: 'potato', beetroots: 'beetroot_seeds', melon_stem: 'melon_seeds', attached_melon_stem: 'melon_seeds', pumpkin_stem: 'pumpkin_seeds', attached_pumpkin_stem: 'pumpkin_seeds', cocoa: 'cocoa_beans', sweet_berry_bush: 'sweet_berries', cave_vines: 'glow_berries', cave_vines_plant: 'glow_berries', kelp_plant: 'kelp', twisting_vines_plant: 'twisting_vines', weeping_vines_plant: 'weeping_vines', bamboo_sapling: 'bamboo', torchflower_crop: 'torchflower_seeds', pitcher_crop: 'pitcher_pod', farmland: 'dirt', dirt_path: 'dirt', frosted_ice: 'ice', big_dripleaf_stem: 'big_dripleaf', water: 'water_bucket', lava: 'lava_bucket', powder_snow: 'powder_snow_bucket', tall_seagrass: 'seagrass', redstone_wall_torch: 'redstone_torch', wall_torch: 'torch', soul_wall_torch: 'soul_torch', copper_wall_torch: 'copper_torch' };
+const NOT_MADE = /^(fire|soul_fire|nether_portal|end_portal|end_gateway|piston_head|moving_piston|bubble_column|unknown_\d+)$/;
+/** The items it takes to place a block: [[item, how many]]. Two-block things count once. */
+function itemsToPlace(name, p = {}) {
+  const wet = p.waterlogged === 'true' ? [['water_bucket', 1]] : [], one = (i, n = 1) => [[i, n], ...wet]; let n = name.replace(/^minecraft:/, ''); if (NOT_MADE.test(n)) return [];
+  if (/^(water|lava)$/.test(n)) return !p.level || p.level === '0' ? one(MADE_OF[n]) : []; if (p.half === 'upper' || p.part === 'head') return []; if (/^(tall_seagrass)$/.test(n)) return one('seagrass', 2);
+  if (/_slab$/.test(n)) return one(n, p.type === 'double' ? 2 : 1); if (/^potted_/.test(n)) return [['flower_pot', 1], [n.slice(7).replace(/^azalea_bush$/, 'azalea').replace(/^flowering_azalea_bush$/, 'flowering_azalea'), 1]]; if (/_cauldron$/.test(n)) return n === 'water_cauldron' ? [['cauldron', 1], ['water_bucket', 1]] : n === 'lava_cauldron' ? [['cauldron', 1], ['lava_bucket', 1]] : [['cauldron', 1], ['powder_snow_bucket', 1]]; if (/candle_cake$/.test(n)) return [['cake', 1], [n.slice(0, -5), 1]];
+  if (/^snow$/.test(n)) return one(n, +p.layers || 1); if (/(^|_)candle$/.test(n)) return one(n, +p.candles || 1); if (n === 'sea_pickle') return one(n, +p.pickles || 1); if (n === 'turtle_egg') return one(n, +p.eggs || 1); if (/^(pink_petals|wildflowers)$/.test(n)) return one(n, +p.flower_amount || 1); if (n === 'leaf_litter') return one(n, +p.segment_amount || 1);
+  if (/^(vine|glow_lichen|sculk_vein|resin_clump)$/.test(n)) return one(n, n === 'resin_clump' ? Math.max(1, ['up', 'down', 'north', 'south', 'east', 'west'].filter((d) => p[d] === 'true').length) : 1); if (MADE_OF[n]) return one(MADE_OF[n]);
+  return one(n.replace(/_wall_(sign|hanging_sign|banner|fan)$/, (_, k) => (k === 'hanging_sign' ? '_hanging_sign' : '_' + k)).replace(/_wall_(head|skull)$/, '_$1'));
+}
+const stackOf = (i) => (/_(bucket|bed|shulker_box|boat|minecart)$|^(shulker_box|cake|saddle)$/.test(i) ? 1 : /_(sign|banner)$|^(bucket|ender_pearl|snowball|egg)$/.test(i) ? 16 : 64);
+/** "3 stacks + 12" */
+const stacksText = (n, size) => { const s = Math.floor(n / size), r = n % size; return size === 1 || n < size ? '' : `${s.toLocaleString()} stack${s === 1 ? '' : 's'}${r ? ` + ${r}` : ''}`; };
+
+// ---------- walking: what is solid, and how a player moves through it ----------
+const NO_BODY = /^(.*_sapling|.*_button|.*torch|.*_sign|.*_banner|.*pressure_plate|.*(_|^)rail|.*_tulip|.*_coral|.*_coral_fan|.*_coral_wall_fan|.*mushroom|.*_fungus|.*_roots|.*_sprouts|.*_vines|.*_vines_plant|.*_propagule|fire|soul_fire|redstone_wire|tripwire|tripwire_hook|lever|cobweb|vine|glow_lichen|sculk_vein|resin_clump|nether_portal|end_portal|end_gateway|water|lava|bubble_column|kelp|kelp_plant|seagrass|tall_seagrass|short_grass|tall_grass|fern|large_fern|dead_bush|bush|firefly_bush|short_dry_grass|tall_dry_grass|leaf_litter|pink_petals|wildflowers|dandelion|golden_dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower|torchflower_crop|pitcher_crop|pitcher_plant|sunflower|lilac|rose_bush|peony|wheat|carrots|potatoes|beetroots|nether_wart|sweet_berry_bush|.*_stem_crop|melon_stem|pumpkin_stem|attached_melon_stem|attached_pumpkin_stem|sugar_cane|bamboo_sapling|spore_blossom|hanging_roots|cave_vines|powder_snow|structure_void|light|frogspawn|eyeblossom|open_eyeblossom|closed_eyeblossom|cactus_flower|scaffolding)$/;
+const CLIMB = /^(ladder|vine|.*_vines|.*_vines_plant|cave_vines|scaffolding)$/, FULL_BOX = [[0, 0, 0, 1, 1, 1]];
+const SIDES = { north: [0, 0, 0, 1, 1, 0.5], south: [0, 0, 0.5, 1, 1, 1], west: [0, 0, 0, 0.5, 1, 1], east: [0.5, 0, 0, 1, 1, 1] };
+/** What stops a player in a block: boxes inside the block, 0 to 1, or up to 1.5 high for fences. */
+function bodyOf(id, legacy) {
+  const n = stateName[id], p = (k) => propOf(id, k), flat = (h) => [[0, 0, 0, 1, h, 1]], thin = (side, t = 0.1875) => [{ north: [0, 0, 1 - t, 1, 1, 1], south: [0, 0, 0, 1, 1, t], west: [1 - t, 0, 0, 1, 1, 1], east: [0, 0, 0, t, 1, 1] }[side] || [0, 0, 0, 1, 1, 1]]; // the side it faces away from
+  if (!id || NO_BODY.test(n)) return []; if (/_slab$/.test(n)) return p('type') === 'double' ? FULL_BOX : p('type') === 'top' ? [[0, 0.5, 0, 1, 1, 1]] : flat(0.5);
+  if (/_stairs$/.test(n)) {
+    const top = p('half') === 'top', f = p('facing') || 'north', s = legacy ? 'straight' : p('shape') || 'straight', half = (b) => [b[0], top ? 0 : 0.5, b[2], b[3], top ? 0.5 : 1, b[5]], side = s.endsWith('left') ? CCW[f] : CW[f], a = SIDES[f], b = SIDES[side], both = [Math.max(a[0], b[0]), 0, Math.max(a[2], b[2]), Math.min(a[3], b[3]), 1, Math.min(a[5], b[5])];
+    return [top ? [0, 0.5, 0, 1, 1, 1] : [0, 0, 0, 1, 0.5, 1], ...(s === 'straight' || !s ? [half(a)] : s.startsWith('outer') ? [half(both)] : [half(a), half(b)])];
+  }
+  if (/_fence$|_wall$|_pane$|_bars$/.test(n)) { const fence = /_fence$/.test(n), wall = /_wall$/.test(n), h = fence || wall ? 1.5 : 1, t = fence ? 0.375 : wall ? 0.25 : 0.4375; if (legacy) return [[0.25, 0, 0.25, 0.75, h, 0.75]]; const on = (d) => !/^(false|none|undefined)$/.test(String(p(d))), o = [[t, 0, t, 1 - t, h, 1 - t]]; if (on('north')) o.push([t, 0, 0, 1 - t, h, t]); if (on('south')) o.push([t, 0, 1 - t, 1 - t, h, 1]); if (on('west')) o.push([0, 0, t, t, h, 1 - t]); if (on('east')) o.push([1 - t, 0, t, 1, h, 1 - t]); return o; }
+  if (/_fence_gate$/.test(n)) return p('open') === 'true' ? [] : /^(north|south)$/.test(p('facing')) ? [[0, 0, 0.375, 1, 1.5, 0.625]] : [[0.375, 0, 0, 0.625, 1.5, 1]];
+  if (/_door$/.test(n)) return []; // the viewer cannot open doors, so they let you through
+  if (/_trapdoor$/.test(n)) return p('open') === 'true' ? thin(p('facing')) : p('half') === 'top' ? [[0, 0.8125, 0, 1, 1, 1]] : flat(0.1875);
+  if (n === 'ladder') return thin(p('facing')); if (/_carpet$/.test(n)) return flat(0.0625); if (n === 'snow') { const h = ((+p('layers') || 1) - 1) / 8; return h ? flat(h) : []; } if (/^(farmland|dirt_path)$/.test(n)) return flat(0.9375); if (/^(soul_sand|mud)$/.test(n)) return flat(0.875); if (/_bed$/.test(n)) return flat(0.5625); if (/chest$/.test(n)) return [[0.0625, 0, 0.0625, 0.9375, 0.875, 0.9375]]; if (n === 'lily_pad') return flat(0.09);
+  if (/^(repeater|comparator)$/.test(n)) return flat(0.125); if (n === 'daylight_detector') return flat(0.375); if (n === 'enchanting_table') return flat(0.75); if (n === 'stonecutter') return flat(0.5625); if (n === 'cactus') return [[0.0625, 0, 0.0625, 0.9375, 0.9375, 0.9375]]; if (/_leaves$|glass$|^(ice|barrier|slime_block|honey_block|spawner|mangrove_roots)$/.test(n)) return FULL_BOX;
+  const f = stateInfo(id); if (f.inv) return []; if (f.occ === 63) return FULL_BOX; const b = [1, 1, 1, 0, 0, 0]; for (const q of f.alts[0]) for (let i = 0; i < 12; i++) { const v = Math.max(0, Math.min(1, q.p[i] / 16)), a = i % 3; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } // everything else: the room its model takes up
+  const [w, h, l] = [0, 1, 2].map((i) => b[i + 3] - b[i]); return !(w > 0) || !(l > 0) || h < 0.02 || Math.min(w, l) < 0.05 ? [] : [b];
+}
+/** Solid parts of a chunk, in a worker: a number per block that points into a table of { b: boxes, k: kind }. Kinds: 1 water, 2 lava, 3 climb, 4 slows down. */
+function chunkBodies(c) {
+  const H = c.maxY - c.minY, ids = new Uint16Array(256 * H), table = [{ b: [], k: 0 }], at = new Map([[0, 0]]);
+  for (let s = 0; s < c.secs.length; s++) { const b = c.secs[s] && c.secs[s].b; if (!b) continue; for (let i = 0; i < 4096; i++) { const id = b[i]; if (!id) continue; let t = at.get(id); if (t === undefined) { const n = stateName[id], f = stateInfo(id), e = { b: bodyOf(id, c.legacy), k: f.fluid === 1 || /^(bubble_column|kelp|kelp_plant|seagrass|tall_seagrass)$/.test(n) || propOf(id, 'waterlogged') === 'true' ? 1 : f.fluid === 2 ? 2 : CLIMB.test(n) ? 3 : /^(cobweb|sweet_berry_bush|powder_snow)$/.test(n) ? 4 : 0 }; t = e.b.length || e.k ? table.push(e) - 1 : 0; at.set(id, t); } ids[s * 4096 + i] = t; } }
+  return { minY: c.minY, H, ids, table };
+}
+
+/** A player 0.6 wide and 1.8 high, at the speeds of the game. look(x, y, z) gives what is in a block: { b, k }, or null while that is not known yet. */
+class Walker {
+  constructor(look, [x, y, z]) { this.look = look; this.x = x; this.y = y; this.z = z; this.v = [0, 0, 0]; this.ground = false; this.sag = 0; this.waiting = false; }
+  box(x = this.x, y = this.y, z = this.z) { return [x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3]; }
+  /** Boxes that touch this space, or null when a part of the world there is still loading. */
+  around(b) {
+    const o = []; for (let y = Math.floor(b[1]) - 1; y <= Math.floor(b[4]); y++) for (let z = Math.floor(b[2]); z <= Math.floor(b[5]); z++) for (let x = Math.floor(b[0]); x <= Math.floor(b[3]); x++) { const c = this.look(x, y, z); if (!c) return null; for (const q of c.b) o.push([x + q[0], y + q[1], z + q[2], x + q[3], y + q[4], z + q[5]]); } return o;
+  }
+  /** Moves as far as nothing is in the way. Returns how far that was along each axis. */
+  slide(b, d, near) {
+    const e = 1e-7, clip = (a, v) => { const [p, q] = [0, 1, 2].filter((i) => i !== a); for (const s of near) { if (b[p + 3] <= s[p] + e || b[p] >= s[p + 3] - e || b[q + 3] <= s[q] + e || b[q] >= s[q + 3] - e) continue; if (v > 0 && b[a + 3] <= s[a] + e) v = Math.min(v, s[a] - b[a + 3]); else if (v < 0 && b[a] >= s[a + 3] - e) v = Math.max(v, s[a + 3] - b[a]); } if (Math.abs(v) < e) v = 0; b[a] += v; b[a + 3] += v; return v; };
+    const y = clip(1, d[1]), [x, z] = Math.abs(d[0]) >= Math.abs(d[2]) ? [clip(0, d[0]), clip(2, d[2])] : ((z0) => [clip(0, d[0]), z0])(clip(2, d[2])); return [x, y, z];
+  }
+  /** want: { f, r: -1 to 1, jump, fast, yaw } */
+  step(time, want) { this.waiting = false; for (let left = Math.min(time, 0.25); left > 1e-6;) { const dt = Math.min(left, 1 / 60); left -= dt; if (!this.tick(dt, want)) { this.waiting = true; return; } } }
+  tick(dt, { f, r, jump, fast, yaw }) {
+    const at = (h) => this.look(Math.floor(this.x), Math.floor(this.y + h), Math.floor(this.z)), feet = at(0.1), body = at(0.9); if (!feet || !body) return false; const wet = [feet.k, body.k].includes(1) ? 1 : [feet.k, body.k].includes(2) ? 2 : 0, climb = feet.k === 3 || body.k === 3, slow = feet.k === 4 || body.k === 4;
+    const len = Math.hypot(f, r) || 1, speed = (fast ? 5.612 : 4.317) * (wet ? 0.5 : slow ? 0.25 : 1), s = Math.sin(yaw), c = Math.cos(yaw), to = [((-s * f - c * r) / len) * speed, ((c * f - s * r) / len) * speed], k = 1 - Math.exp(-dt * (this.ground ? 16 : wet ? 6 : 4)), v = this.v; v[0] += (to[0] - v[0]) * k; v[2] += (to[1] - v[2]) * k;
+    if (wet) v[1] += ((jump ? 3.2 : -1.6) - v[1]) * (1 - Math.exp(-dt * 6)); else if (climb) v[1] = jump || (this.hit && (f || r)) ? 2.6 : Math.max(v[1] - 32 * dt, this.ground ? 0 : -2.6); else { if (jump && this.ground) v[1] = 9.56; v[1] = Math.max((v[1] - 32 * dt) * 0.98 ** (20 * dt), slow ? -2 : -70); } // 9.56 up against 32 down and a little drag gives a jump of a block and a quarter
+    const d = v.map((q) => q * dt), b = this.box(), reach = [0, 1, 2].map((i) => Math.min(b[i], b[i] + d[i])).concat([3, 4, 5].map((i) => Math.max(b[i], b[i] + d[i - 3]))); reach[4] += 0.6; const near = this.around(reach); if (!near) return false;
+    let m = this.slide([...b], d, near); const blocked = Math.abs(m[0] - d[0]) > 1e-6 || Math.abs(m[2] - d[2]) > 1e-6, down = d[1] < 0 && m[1] - d[1] > 1e-6;
+    if (blocked && (this.ground || down)) { // up half a block without jumping, like stairs and slabs
+      const q = [...b], up = this.slide(q, [0, 0.6, 0], near)[1], side = this.slide(q, [d[0], 0, d[2]], near), back = this.slide(q, [0, -up, 0], near)[1]; if (side[0] ** 2 + side[2] ** 2 > m[0] ** 2 + m[2] ** 2 + 1e-9) { const h = up + back; m = [side[0], h, side[2]]; this.sag -= Math.max(0, h); }
+    }
+    this.hit = Math.abs(m[0] - d[0]) > 1e-6 || Math.abs(m[2] - d[2]) > 1e-6; if (this.hit && wet && jump) v[1] = 6; // out of the water onto the shore
+    if (Math.abs(m[0] - d[0]) > 1e-6) v[0] = 0; if (Math.abs(m[2] - d[2]) > 1e-6) v[2] = 0; this.ground = down; if (down || (d[1] > 0 && m[1] < d[1] - 1e-6)) v[1] = 0; this.x += m[0]; this.y += m[1]; this.z += m[2]; this.sag *= Math.exp(-dt * 14); return true;
+  }
+  get eye() { return this.y + 1.62 + this.sag; }
+  /** The closest place to stand in this column, at or below y and otherwise above it. Null when there is none, undefined while it is loading. */
+  static standing(look, x, y, z, low, high) {
+    const free = (h) => { const a = look(x, h, z), b = look(x, h + 1, z); return a && b && !b.b.length && a.b.every((q) => q[4] <= 0.5) && a.k !== 2; }; if (!look(x, Math.max(low, Math.min(high, y)), z)) return undefined; const on = (h) => { const u = look(x, h - 1, z), a = look(x, h, z); return free(h) && ((u && u.b.length && u.b.some((q) => q[4] >= 0.5)) || a.b.length || a.k === 1); };
+    const top = (h) => { const a = look(x, h, z), u = look(x, h - 1, z); return a.b.length ? h + Math.max(...a.b.map((q) => q[4])) : u && u.b.length ? h - 1 + Math.max(...u.b.map((q) => q[4])) : h; }; for (let h = Math.min(y, high); h > low; h--) if (on(h)) return top(h); for (let h = Math.max(y, low + 1); h <= high; h++) if (on(h)) return top(h); return null;
+  }
+}
+
+// ---------- video files and camera flights ----------
+/** Camera flight through points { x, y, z, yaw, pitch }. at(t) gives the view at 0 to 1: one steady speed with a soft start and end, and smooth curves between the points. */
+class Flight {
+  constructor(points) {
+    const turn = 2 * Math.PI; let last = null; this.p = points.map((q) => { let yaw = q.yaw; if (last !== null) yaw = last + ((((yaw - last) % turn) + turn * 1.5) % turn) - turn / 2; last = yaw; return [q.x, q.y, q.z, yaw, q.pitch]; }); // always the short way round
+    this.k = [0]; for (let i = 1; i < this.p.length; i++) { const a = this.p[i - 1], b = this.p[i]; this.k.push(this.k[i - 1] + Math.max(0.01, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Math.hypot(b[3] - a[3], b[4] - a[4]) * 20)); }
+  }
+  static ease(t, r = 0.12) { const v = 1 / (1 - r); return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) ** 2) / (2 * r) : v * (t - r / 2); }
+  at(t) {
+    const P = this.p, K = this.k, n = P.length; if (n < 2) { const [x, y, z, yaw, pitch] = P[0]; return { x, y, z, yaw, pitch }; } const u = Flight.ease(Math.max(0, Math.min(1, t))) * K[n - 1]; let i = 0; while (i < n - 2 && u > K[i + 1]) i++; const h = K[i + 1] - K[i], s = (u - K[i]) / h;
+    const slope = (j, a) => (j <= 0 ? (P[1][a] - P[0][a]) / (K[1] - K[0]) : j >= n - 1 ? (P[n - 1][a] - P[n - 2][a]) / (K[n - 1] - K[n - 2]) : (((P[j][a] - P[j - 1][a]) / (K[j] - K[j - 1])) * (K[j + 1] - K[j]) + ((P[j + 1][a] - P[j][a]) / (K[j + 1] - K[j])) * (K[j] - K[j - 1])) / (K[j + 1] - K[j - 1]));
+    const o = [0, 1, 2, 3, 4].map((a) => { const s2 = s * s, s3 = s2 * s; return (2 * s3 - 3 * s2 + 1) * P[i][a] + (s3 - 2 * s2 + s) * h * slope(i, a) + (3 * s2 - 2 * s3) * P[i + 1][a] + (s3 - s2) * h * slope(i + 1, a); }); return { x: o[0], y: o[1], z: o[2], yaw: o[3], pitch: Math.max(-1.55, Math.min(1.55, o[4])) };
+  }
+}
+
+/** Puts encoded pictures into an .mp4 file. frames: [{ data, key, t }] in the order they were made, t = number of the picture. */
+function mp4File({ w, h, fps, codec, extra, frames }) {
+  const SCALE = 90000, step = SCALE / fps, n = frames.length, cat = (l) => { const o = new Uint8Array(l.reduce((a, b) => a + b.length, 0)); let p = 0; for (const b of l) { o.set(b, p); p += b.length; } return o; }, u32 = (...v) => { const o = new Uint8Array(v.length * 4), d = new DataView(o.buffer); v.forEach((x, i) => d.setUint32(i * 4, x >>> 0)); return o; }, u16 = (...v) => { const o = new Uint8Array(v.length * 2), d = new DataView(o.buffer); v.forEach((x, i) => d.setUint16(i * 2, x)); return o; }, txt = (s) => new TextEncoder().encode(s), zero = (k) => new Uint8Array(k);
+  const box = (t, ...b) => { const c = cat(b); return cat([u32(c.length + 8), txt(t), c]); }, full = (t, v, f, ...b) => box(t, u32((v << 24) | f), ...b), M = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000), long = Math.round(n * step), lag = frames.map((f, i) => Math.round((f.t - i) * step)), avc = codec.startsWith('avc1');
+  const entry = (...b) => box(avc ? 'avc1' : 'vp09', zero(6), u16(1), zero(16), u16(w, h), u32(0x480000, 0x480000, 0), u16(1), zero(32), u16(24, 0xffff), ...b), runs = (l) => { const o = []; for (const v of l) { const e = o[o.length - 1]; e && e[1] === v ? e[0]++ : o.push([1, v]); } return o; }, keys = frames.map((f, i) => (f.key ? i + 1 : 0)).filter(Boolean);
+  const config = avc ? box('avcC', extra) : full('vpcC', 1, 0, new Uint8Array([+codec.split('.')[1], +codec.split('.')[2], 0x82, 1, 1, 1, 0, 0])), late = runs(lag), moov = (from) => box('moov', full('mvhd', 0, 0, u32(0, 0, SCALE, long, 0x10000), u16(0x100, 0), zero(8), M, zero(24), u32(2)),
+    box('trak', full('tkhd', 0, 3, u32(0, 0, 1, 0, long, 0, 0), zero(8), M, u32(w * 65536, h * 65536)), box('mdia', full('mdhd', 0, 0, u32(0, 0, SCALE, long), u16(0x55c4, 0)), full('hdlr', 0, 0, u32(0), txt('vide'), zero(12), txt('Video\0')),
+      box('minf', full('vmhd', 0, 1, zero(8)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), box('stbl', full('stsd', 0, 0, u32(1), entry(config)), full('stts', 0, 0, u32(1, n, step)), ...(late.length > 1 || late[0][1] ? [full('ctts', 1, 0, u32(late.length, ...late.flat()))] : []), full('stss', 0, 0, u32(keys.length, ...keys)), full('stsc', 0, 0, u32(1, 1, n, 1)), full('stsz', 0, 0, u32(0, n), sizes()), full('stco', 0, 0, u32(1, from)))))));
+  function sizes() { const o = new Uint8Array(n * 4), d = new DataView(o.buffer); frames.forEach((f, i) => d.setUint32(i * 4, f.data.length)); return o; }
+  const head = box('ftyp', txt('isom'), u32(512), txt(avc ? 'isomiso2avc1mp41' : 'isomiso2mp41')), size = moov(0).length, body = frames.reduce((a, f) => a + f.data.length, 0); if (body > 4e9) throw new Error('That video is too long for one file. Make it shorter or smaller.'); return [head, moov(head.length + size + 8), u32(body + 8), txt('mdat'), ...frames.map((f) => f.data)];
+}
+/** Turns pictures into a video. add(canvas) takes the next one; finish() gives the parts of the file. */
+async function videoMaker(w, h, fps) {
+  if (typeof VideoEncoder === 'undefined') throw new Error('This browser cannot make videos. Use the Windows app, Chrome or Edge.'); const rate = Math.round(w * h * fps * 0.14), level = w * h > 3e6 || (w * h > 2.1e6 && fps > 30) ? '34' : w * h * fps > 7e7 ? '2a' : '28'; let config = null;
+  for (const codec of [`avc1.6400${level}`, `avc1.4d00${level}`, `avc1.42e0${level}`, 'vp09.00.51.08']) { const c = { codec, width: w, height: h, bitrate: rate, framerate: fps, latencyMode: 'quality', ...(codec.startsWith('avc') ? { avc: { format: 'avc' } } : {}) }; if (await VideoEncoder.isConfigSupported(c).then((r) => r.supported, () => false)) { config = c; break; } }
+  if (!config) throw new Error('This computer cannot make a video of that size. Choose a smaller one.'); const frames = []; let bad = null, extra = null, n = 0; const enc = new VideoEncoder({ error: (e) => { bad = e; }, output: (c, meta) => { const data = new Uint8Array(c.byteLength); c.copyTo(data); const d = meta && meta.decoderConfig && meta.decoderConfig.description; if (d && !extra) extra = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)); frames.push({ data, key: c.type === 'key', t: Math.round((c.timestamp * fps) / 1e6) }); } }); enc.configure(config);
+  return {
+    get count() { return n; }, async add(canvas) { if (bad) throw bad; const f = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: n % (fps * 2) === 0 }); f.close(); n++; while (enc.encodeQueueSize > 6 && !bad) await new Promise((r) => setTimeout(r, 2)); },
+    async finish() { await enc.flush(); enc.close(); if (bad) throw bad; if (config.codec.startsWith('avc') && !extra) throw new Error('The video could not be made.'); return mp4File({ w, h, fps, codec: config.codec, extra, frames }); }, stop() { try { enc.close(); } catch (e) { /* already closed */ } },
+  };
+}
+
+// ---------- the map as a small website, and the .zip it comes in ----------
+/** Puts files into a .zip without packing them tighter: pictures already are. */
+class ZipOut {
+  constructor() { this.parts = []; this.dir = []; this.at = 0; this.when = ((d) => [(d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()])(new Date()); }
+  add(name, u8) {
+    const n = new TextEncoder().encode(name), crc = crc32(u8), head = new DataView(new ArrayBuffer(30)), dir = new DataView(new ArrayBuffer(46)); if (this.at + u8.length > 4e9 || this.dir.length >= 65000) throw new Error('That would be too large. Choose a smaller size.');
+    for (const [d, o] of [[head, 0], [dir, 2]]) { d.setUint16(4 + o, 20, true); d.setUint16(6 + o, 0x800, true); d.setUint16(10 + o, this.when[0], true); d.setUint16(12 + o, this.when[1], true); d.setUint32(14 + o, crc, true); d.setUint32(18 + o, u8.length, true); d.setUint32(22 + o, u8.length, true); d.setUint16(26 + o, n.length, true); } head.setUint32(0, 0x04034b50, true); dir.setUint32(0, 0x02014b50, true); dir.setUint16(4, 20, true); dir.setUint32(42, this.at, true);
+    this.parts.push(new Blob([head.buffer, n, u8])); this.dir.push(dir.buffer, n); this.at += 30 + n.length + u8.length; this.count = (this.count || 0) + 1;
+  }
+  finish() { const size = this.dir.reduce((a, b) => a + b.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, this.count, true); e.setUint16(10, this.count, true); e.setUint32(12, size, true); e.setUint32(16, this.at, true); return [...this.parts, ...this.dir, e.buffer]; }
+}
+
+/** The page of a shared map. data: { name, made, dims: [{ name, dir, low, top, box, tiles: { level: 'x,z x,z' }, marks: [[group, name, x, y, z, colour]] }] } */
+function sitePage(data) {
+  const run = (D) => {
+    const $ = (i) => document.getElementById(i), cv = $('map'), g = cv.getContext('2d'), pics = new Map(), ptr = new Map(), off = new Set(); let dim, x = 0, z = 0, s = 1, dirty = true, moved = 0; document.title = D.name + ', map'; $('name').textContent = D.name; $('made').textContent = 'Saved ' + D.made;
+    for (const d of D.dims) for (const l in d.tiles) d.tiles[l] = new Set(d.tiles[l].split(' '));
+    const open = (d, keep) => { dim = d; [...$('dims').children].forEach((b) => b.setAttribute('aria-pressed', b.dim === d)); if (!keep) { const [a, b, c, e] = d.box; x = (a + c) / 2; z = (b + e) / 2; s = Math.min(4, Math.max(0.01, Math.min(innerWidth / (c - a + 64), innerHeight / (e - b + 64)))); } const groups = [...new Set(d.marks.map((m) => m[0]))]; $('groups').replaceChildren(...groups.map((n) => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.checked = !off.has(n); i.onchange = () => { i.checked ? off.delete(n) : off.add(n); dirty = true; }; l.append(i, n); return l; })); dirty = true; };
+    $('dims').replaceChildren(...(D.dims.length > 1 ? D.dims.map((d) => { const b = document.createElement('button'); b.textContent = d.name; b.dim = d; b.onclick = () => open(d); return b; }) : []));
+    const pic = (k) => { let p = pics.get(k); if (!p) { p = new Image(); p.onload = () => { dirty = true; }; p.src = k; pics.set(k, p); if (pics.size > 500) pics.delete(pics.keys().next().value); } return p.complete && p.naturalWidth ? p : null; };
+    const draw = () => {
+      requestAnimationFrame(draw); if (!dirty) return; dirty = false; const r = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (cv.width !== Math.round(W * r)) cv.width = Math.round(W * r); if (cv.height !== Math.round(H * r)) cv.height = Math.round(H * r); g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#0d0f12'; g.fillRect(0, 0, W, H);
+      const want = Math.max(dim.low, Math.min(dim.top, Math.floor(Math.log2(1 / (s * r)) + 0.3))); for (let l = Math.min(dim.top, want + 2); l >= want; l--) { const t = 512 * 2 ** l; g.imageSmoothingEnabled = s * 2 ** l < 1; for (let b = Math.floor((z - H / 2 / s) / t); b <= (z + H / 2 / s) / t; b++) for (let a = Math.floor((x - W / 2 / s) / t); a <= (x + W / 2 / s) / t; a++) { if (!dim.tiles[l].has(a + ',' + b)) continue; const p = pic(`${dim.dir}/${l}/${a}_${b}.webp`); if (!p) continue; const X = Math.round(((a * t - x) * s + W / 2) * r) / r, Y = Math.round(((b * t - z) * s + H / 2) * r) / r; g.drawImage(p, X, Y, Math.round((((a + 1) * t - x) * s + W / 2) * r) / r - X, Math.round((((b + 1) * t - z) * s + H / 2) * r) / r - Y); } }
+      g.font = '600 12px system-ui,sans-serif'; const used = []; for (const [n, t, a, , b, c] of dim.marks) { if (off.has(n)) continue; const X = (a + 0.5 - x) * s + W / 2, Y = (b + 0.5 - z) * s + H / 2; if (X < -200 || Y < -20 || X > W + 20 || Y > H + 20) continue; g.fillStyle = c; g.strokeStyle = '#0d0f12'; g.lineWidth = 2; g.beginPath(); g.arc(X, Y, 5, 0, 7); g.stroke(); g.fill(); const w = g.measureText(t).width, q = [X - 7, Y - 8, X + 14 + w, Y + 8]; if (used.some((u) => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1])) continue; used.push(q); g.lineWidth = 4; g.strokeText(t, X + 11, Y + 4); g.fillStyle = '#fff'; g.fillText(t, X + 11, Y + 4); }
+    };
+    const zoom = (f, a, b) => { const X = (a - innerWidth / 2) / s + x, Z = (b - innerHeight / 2) / s + z; s = Math.max(0.005, Math.min(16, s * f)); x = X - (a - innerWidth / 2) / s; z = Z - (b - innerHeight / 2) / s; dirty = true; }, say = (a, b) => { $('at').textContent = `${Math.floor((a - innerWidth / 2) / s + x)}, ${Math.floor((b - innerHeight / 2) / s + z)}`; }, keep = () => { try { history.replaceState(null, '', `#${D.dims.indexOf(dim)},${Math.round(x)},${Math.round(z)},${s.toPrecision(3)}`); } catch (e) { /* opened as a file */ } };
+    cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; }; cv.onpointerup = cv.onpointercancel = (e) => { ptr.delete(e.pointerId); keep(); };
+    cv.onpointermove = (e) => { say(e.clientX, e.clientY); const p = ptr.get(e.pointerId); if (!p) return; if (ptr.size === 2) { const o = [...ptr].find(([i]) => i !== e.pointerId)[1]; zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(1, Math.hypot(p[0] - o[0], p[1] - o[1])), o[0], o[1]); } else { x -= (e.clientX - p[0]) / s; z -= (e.clientY - p[1]) / s; dirty = true; } p[0] = e.clientX; p[1] = e.clientY; };
+    cv.onwheel = (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); clearTimeout(moved); moved = setTimeout(keep, 300); }; $('in').onclick = () => { zoom(1.6, innerWidth / 2, innerHeight / 2); keep(); }; $('out').onclick = () => { zoom(1 / 1.6, innerWidth / 2, innerHeight / 2); keep(); }; onresize = () => { dirty = true; };
+    const h = location.hash.slice(1).split(',').map(Number); if (h.length === 4 && h.every(Number.isFinite) && D.dims[h[0]] && h[3] > 0) { open(D.dims[h[0]], true); [, x, z, s] = h; } else open(D.dims[0]); requestAnimationFrame(draw);
+  };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(data.name)}, map</title>
+<style>*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#0d0f12;color:#e8eaed;font:14px/1.4 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.box{position:fixed;background:rgba(22,25,30,.88);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px}#top{left:12px;top:12px;max-width:min(320px,calc(100vw - 24px));display:grid;gap:8px}h1{font-size:15px;font-weight:600;overflow-wrap:anywhere}small{color:#b6bdc8;font-size:12px}#dims{display:flex;gap:4px;flex-wrap:wrap}#dims:empty,#groups:empty{display:none}button{font:inherit;font-size:13px;color:#b6bdc8;background:rgba(255,255,255,.06);border:0;border-radius:6px;padding:6px 10px;cursor:pointer}button:hover{color:#fff;background:rgba(255,255,255,.12)}button[aria-pressed=true]{color:#34d399;background:rgba(16,185,129,.16)}:focus-visible{outline:2px solid #10b981;outline-offset:1px}#groups{display:grid;gap:5px;font-size:13px}label{display:flex;gap:8px;align-items:center;cursor:pointer}input{accent-color:#10b981}#low{left:12px;bottom:12px;display:flex;gap:8px;align-items:center;padding:6px 8px}#at{min-width:12ch;font-variant-numeric:tabular-nums}</style></head>
+<body><canvas id="map" aria-label="Map"></canvas><div id="top" class="box"><div><h1 id="name"></h1><small id="made"></small></div><div id="dims" role="group" aria-label="Dimension"></div><div id="groups" role="group" aria-label="Markers"></div></div><div id="low" class="box"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><span id="at"></span></div>
+<script>(${run})(${JSON.stringify(data).replace(/</g, '\\u003c')})<\/script></body></html>`;
+}
+
 // ---------- worker: owns decoded chunks, answers mesh / map / query jobs ----------
 function startWorker() {
   let reader = null, dim = null, cache = new Map(), lib = null;
@@ -2338,18 +2684,26 @@ function startWorker() {
     async libOpen(m) { lib = new Library(m.size); return lib.open(m.sources); },
     async libBlocks(m) { return lib ? lib.blocks(m.names, m.known) : { states: {}, models: {}, tex: {}, none: m.names }; },
     async libIcon(m) { return lib ? lib.icon(m.item) : null; },
+    async grab(m) { return grabChunk(getChunk, reader, m.cx, m.cz, m.box, m.version, m.contents); },
+    async tally(m) { return tallyChunk(getChunk, m.cx, m.cz, m.box); },
+    async bodies(m) { const c = await getChunk(m.cx, m.cz); return c && chunkBodies(c); },
+    /** The game saved this world: new files, new region headers, and chunks to read again. */
+    async fresh(m) {
+      const to = (ents) => (ents ? (reader.ent ||= new DimReader({ kind: 'region', regions: [], mcc: [] })) : reader); for (const a of m.add) { const r = to(a.ents); (a.mcc ? r.mcc : r.map).set(a.x + ',' + a.z, a.e); }
+      for (const h of m.heads) { const r = to(h.ents), e = r.map.get(h.k); if (!e || !e.file || !e.file.url) continue; r.heads.set(h.k, Promise.resolve(h.h)); r.map.set(h.k, { ...e, file: { ...e.file, size: Number.MAX_SAFE_INTEGER } }); for (const k of diskBlocks.keys()) if (k.startsWith(e.file.url + '|')) diskBlocks.delete(k); } for (const k of m.chunks) cache.delete(k);
+    },
     async find(m) { const c = await getChunk(m.cx, m.cz).catch(() => null); return c ? findInChunk(c, m.q, m.max) : []; },
   };
   let chain = Promise.resolve();
   onmessage = ({ data: m }) => {
     const run = async () => {
       try {
-        const r = await ops[m.op](m), tr = []; if (r) for (const v of [r, r.solid, r.trans, r.px]) if (v instanceof ArrayBuffer) tr.push(v); else if (v && ArrayBuffer.isView(v)) tr.push(v.buffer);
+        const r = await ops[m.op](m), tr = []; if (r) for (const v of [r, r.solid, r.trans, r.px, r.ids]) if (v instanceof ArrayBuffer) tr.push(v); else if (v && ArrayBuffer.isView(v)) tr.push(v.buffer);
         postMessage({ id: m.id, r }, tr);
       } catch (e) { postMessage({ id: m.id, err: String((e && e.message) || e) }); }
     };
     // open/pack must finish before later jobs; meshing shares scratch buffers only between awaits, so jobs can interleave.
-    if (/^(open|pack|packAdd|libOpen)$/.test(m.op)) chain = chain.then(run); else chain.then(run);
+    if (/^(open|pack|packAdd|libOpen|fresh)$/.test(m.op)) chain = chain.then(run); else chain.then(run);
   };
 }
 
@@ -2586,6 +2940,8 @@ class Pictures {
 
 // ---------- line icons: 24 x 24, 1.5px stroke ----------
 const ICONS = {
+  walk: 'M14 5a1.600 1.600 0 1 1-3.200 0A1.600 1.600 0 0 1 14 5zM7.500 12.500l2.700-3.500 3.300 1 1.500 2.500 3 1M11.500 9.300l-1.200 5.200 3.400 2.500 1.100 4M10.300 14.500l-1.100 3-2.700 3', film: 'M3.500 6.500h11v11h-11zM14.500 10.500l6-3v9l-6-3', slime: 'M4 5h16v14H4zM8 9.500h2v2H8zM14 9.500h2v2h-2zM11 15.500h2.500',
+  live: 'M13.500 12a1.500 1.500 0 1 1-3 0 1.500 1.500 0 0 1 3 0zM8 16a5.600 5.600 0 0 1 0-8M16 8a5.600 5.600 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14', book: 'M12 6.500C10 5 7 4.500 4 5v13.500c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500V20', list: 'M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500H5M4.500 12H5M4.500 17.500H5', layers: 'M12 3.500L20.500 8 12 12.500 3.500 8zM3.500 12l8.500 4.500 8.500-4.500M3.500 16l8.500 4.500 8.500-4.500', sign: 'M4 4.500h16v9H4zM12 13.500v7M7.500 8h9M7.500 10.500h6',
   overworld: 'M12 21v-6M8.500 15h7a4 4 0 0 0 1.300-7.800A5 5 0 0 0 7.200 7.200 4 4 0 0 0 8.500 15z', nether: 'M12 3c1 3.500 5.500 5.500 5.500 10.500a5.500 5.500 0 0 1-11 0c0-2 .9-3.300 2-4.300.3 1.500 1 2.300 2 2.800C10 8.500 10.500 5.500 12 3z', end: 'M12 3l2.500 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z',
   cube: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9', map: 'M9 4.500L3.500 7v12.500L9 17l6 2.500 5.500-2.500V4.500L15 7zM9 4.500V17M15 7v12.500', camera: 'M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', keyboard: 'M3 6.500h18v11H3zM7 10h.01M10.300 10h.01M13.700 10h.01M17 10h.01M8 14h8', drawer: 'M3.500 5h17v14h-17zM14.500 5v14', chevron: 'M7 10l5 5 5-5',
   crosshair: 'M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM12 2.500V7M12 17v4.500M2.500 12H7M17 12h4.500', pin: 'M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21zM14.500 9.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z', users: 'M12.500 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.800 3.500 5.500', image: 'M3.500 4.500h17v15h-17zM10 9.500a1.500 1.500 0 1 1-3 0 1.500 1.500 0 0 1 3 0zM4 17.500l5-4.500 4 3.500 3-2.500 4 3.500',
@@ -2643,10 +2999,10 @@ function startTools(A) {
   }
 
   // ---- search ----
-  let kind = 'items', hits = [], only = null, foundOn = true, limit = 200; const HINT = { items: 'elytra, diamond, mending', blocks: 'diamond_ore, chest, spawner', mobs: 'wolf, librarian, a name', starts: 'village, stronghold', portals: '' };
+  let kind = 'items', hits = [], only = null, foundOn = true, limit = 200; const HINT = { items: 'elytra, diamond, mending', blocks: 'diamond_ore, chest, spawner', mobs: 'wolf, librarian, a name', starts: 'village, stronghold', portals: '', texts: 'a word from a sign or book' };
   const COMMON = new Set(['Mineshaft', 'Ruined portal', 'Shipwreck', 'Ocean ruin', 'Buried treasure', 'Nether fossil', 'Desert well', 'Ore shard', 'Sphere cage']), startsOff = new Set(COMMON), mobsOn = new Set(['named', 'pet', 'villager', 'animal']), MOBS = [['named', 'Named', '#ffd45e'], ['pet', 'Pets', '#8fd0ff'], ['villager', 'Villagers', '#d6a77a'], ['animal', 'Animals', '#a8d659'], ['hostile', 'Monsters', '#ff7a66'], ['other', 'Other', '#b6bdc8']];
   const dims = () => (A.world ? A.world.dims : []), dist = (d, p, o) => (d === A.dim ? Math.hypot(p[0] - o[0], p[2] - o[2]) : 1e12), named = (u) => { const p = u && (A.world.info.people || []).find((q) => q.uuid === u); return p ? p.name : null; };
-  $('findKinds').onclick = (e) => { const k = e.target.closest('button'); if (!k || k.dataset.kind === kind) return; kind = k.dataset.kind; only = null; limit = 200; if (kind !== 'blocks') $('findIn').value = ''; hits = []; findUI(); $('t-find').scrollTop = 0; };
+  $('findKinds').onclick = (e) => { const k = e.target.closest('button'); if (!k || k.dataset.kind === kind) return; kind = k.dataset.kind; only = null; limit = 200; if (kind !== 'blocks') $('findIn').value = ''; if (kind !== 'portals' && A.X.planningNow) A.X.planning(false); hits = []; findUI(); $('t-find').scrollTop = 0; };
   let typed; $('findIn').oninput = () => { only = null; limit = 200; if (kind !== 'blocks') { clearTimeout(typed); typed = setTimeout(findUI, 140); } };
   $('foundOn').onchange = (e) => { foundOn = e.target.checked; A.redraw(); };
   /** What the survey has to say about how complete the answers are. */
@@ -2658,7 +3014,7 @@ function startTools(A) {
   const place = (h) => spot(h.pos), away = (h) => (h.d === A.dim ? null : h.d.label);
   let drawnKey = '';
   function findUI(force) {
-    press($('findKinds'), kind); $('findIn').placeholder = HINT[kind]; $('findIn').hidden = kind === 'portals'; $('findGo').hidden = kind !== 'blocks'; $('find').hidden = kind === 'portals'; if (!A.world) return; if (kind === 'blocks') { $('findChips').hidden = true; progress(); if (!hits.length) { $('findMsg').textContent = 'Searches outward from where you are.'; $('found').replaceChildren(); } return mark(); }
+    press($('findKinds'), kind); $('findIn').placeholder = HINT[kind]; $('findIn').hidden = kind === 'portals'; $('findGo').hidden = kind !== 'blocks'; $('find').hidden = kind === 'portals'; $('plan').hidden = kind !== 'portals' || !A.world; if (!A.world) return; if (kind === 'blocks') { $('findChips').hidden = true; progress(); if (!hits.length) { $('findMsg').textContent = 'Searches outward from where you are.'; $('found').replaceChildren(); } return mark(); }
     const sc = A.world.scan || {}, q = $('findIn').value.trim().toLowerCase().replace(/^minecraft:/, '').replace(/_/g, ' '), key = [kind, q, only, limit, sc.done, sc.on, A.dim && A.dim.label, A.world.root, startsOff.size, [...mobsOn]].join('|'); if (key === drawnKey && !force) return; drawnKey = key; const o = here(), words = q.split(/\s+/).filter(Boolean), has = (t) => words.every((w) => t.includes(w)), parts = [progress()]; let list = []; hits = [];
     const add = (title, l, rowOf) => { if (l.length) list.push(heading(title, l.length), ...l.slice(0, limit).map(rowOf)); if (l.length > limit) list.push(el('button', { className: 'btn quiet', textContent: `Show more (${num(l.length - limit)} left)`, on: { click: () => { limit += 500; findUI(); } } })); };
     if (kind === 'items') {
@@ -2683,8 +3039,14 @@ function startTools(A) {
       chips($('findChips'), groups.map(([g, l]) => [g, g, l.length, hue(g)]), on, (g) => { startsOff.has(g) ? startsOff.delete(g) : startsOff.add(g); findUI(); });
       for (const [g, l] of groups) { if (!on.has(g)) continue; l.sort((a, b) => dist(a.d, a.pos, o) - dist(b.d, b.pos, o)); for (const h of l) { h.color = hue(g); h.name = g; } hits.push(...l); add(g, l, (h) => row({ icon: dot(h.color), name: variant(h.s.kind, g), sub: away(h), at: place(h), go: () => go(h) })); }
       parts.push(all.length ? 'Only parts of the world that have been explored are saved, so others may exist.' : sc.on ? '' : 'No structures found.');
+    } else if (kind === 'texts') {
+      $('findChips').hidden = true; const all = []; for (const d of dims()) for (const t of (d.survey && d.survey.texts) || []) if (!words.length || has(`${t[4]} ${t[5] || ''} ${t[6] || ''}`.toLowerCase().replace(/_/g, ' ').replace(/\n/g, ' '))) all.push({ d, t, pos: [t[1], t[2], t[3]], block: !t[8], expose: true, color: t[0] === 'sign' ? '#e8d9a8' : '#c39bff' });
+      for (const p of A.world.info.people || []) { p.books ||= (() => { const l = []; for (const v of [p.inv, p.ender, p.equip]) booksIn(v, (b) => l.push(['book', 0, 0, 0, b.pages.join('\n\n'), b.title, b.by])); return l; })(); for (const t of p.books) if (!words.length || has(`${t[4]} ${t[5]} ${t[6]}`.toLowerCase().replace(/\n/g, ' '))) all.push({ d: A.dim, p, t, pos: o }); }
+      const flat = (t) => t.replace(/\s*\n\s*/g, ' / '), part = (t) => { const s = flat(t), i = words.length ? s.toLowerCase().indexOf(words[0]) : 0; return i > 30 ? '…' + s.slice(i - 16, i + 70) : s.slice(0, 90); }, l = all.sort((a, b) => dist(a.d, a.pos, o) - dist(b.d, b.pos, o)); for (const h of l) h.name = h.t[0] === 'sign' ? part(h.t[4]) : h.t[5] || 'Book and quill';
+      add('Signs', l.filter((h) => h.t[0] === 'sign'), (h) => row({ icon: dot(h.color), name: h.name, sub: away(h), at: place(h), title: h.t[4], go: () => go(h) })); add('Books', l.filter((h) => h.t[0] === 'book'), (h) => row({ icon: dot(h.color), name: h.name, sub: [h.t[6] && `by ${h.t[6]}`, h.p ? `carried by ${h.p.name}` : pretty(h.t[7] || ''), !h.p && away(h), words.length && part(h.t[4])].filter(Boolean).join(', '), at: h.p ? '' : place(h), go: () => A.X.readBook(h.t), extra: h.p ? null : tool('pin', 'Go there', () => go(h)) }));
+      hits = l.filter((h) => !h.p); parts.push(all.length ? (words.length ? `Found in ${num(all.length)} place${all.length === 1 ? '' : 's'}.` : all.length === 1 ? '1 sign or book with something written on it.' : `${num(all.length)} signs and books with something written on them.`) : sc.on ? '' : words.length ? 'Nobody wrote that.' : 'No written signs or books found.');
     } else {
-      const over = dims().find((d) => d.label === 'Overworld'), neth = dims().find((d) => d.nether), P = (d) => (d && d.survey ? (d.survey.gates ||= groupPortals(d.survey.portals)) : []), both = [[over, neth], [neth, over]]; $('findChips').hidden = true; if (A.dim === neth) both.reverse(); const v = A.world.info.dataVersion;
+      A.X.planUI(); const over = dims().find((d) => d.label === 'Overworld'), neth = dims().find((d) => d.nether), P = (d) => (d && d.survey ? (d.survey.gates ||= groupPortals(d.survey.portals)) : []), both = [[over, neth], [neth, over]]; $('findChips').hidden = true; if (A.dim === neth) both.reverse(); const v = A.world.info.dataVersion;
       for (const [d, other] of both) { const l = P(d).map((p) => ({ d, p, pos: p.at, name: 'Nether portal', color: '#c084fc' })).sort((a, b) => dist(d, a.pos, o) - dist(d, b.pos, o)); hits.push(...l); add(d ? d.label : '', l, (h) => { const k = portalLink(h.p, P(other), d === neth, v), back = k.portal && portalLink(k.portal, P(d), d !== neth, v), side = d === neth ? 'Overworld' : 'Nether'; return row({ icon: dot(h.color), name: k.portal ? `Leads to ${spot(k.portal.at)}` : `Would build a new one near ${k.to[0]} ~ ${k.to[2]}`, title: k.portal && back.portal !== h.p ? `Going back through comes out at ${back.portal ? spot(back.portal.at) : 'a new portal'}, not here` : '', sub: k.portal ? (back.portal === h.p ? `${side}, both ways` : `${side}, returns elsewhere`) : `No portal in range in the ${side}`, at: place(h), go: () => go(h), extra: k.portal ? tool('other', 'Go to the other side', () => go({ d: other, pos: k.portal.at })) : null }); }); }
       parts.push(hits.length ? 'Coordinates are where the portal stands. The first line says where stepping in takes you.' : sc.on ? '' : 'No Nether portals found.');
     }
@@ -2692,7 +3054,7 @@ function startTools(A) {
   }
   const hues = new Map(), hue = (g) => { if (!hues.has(g)) { let h = 0; for (const c of g) h = (h * 31 + c.charCodeAt(0)) >>> 0; hues.set(g, `hsl(${h % 360} 65% 68%)`); } return hues.get(g); }, variant = (k, g) => { const t = pretty(k.replace(/^.*:/, '')); return t.toLowerCase().replace(/^(ocean_|woodland )/, '') === g.toLowerCase() || !/village|mineshaft|shipwreck|ruin|portal/i.test(t) ? g : t; };
   function mark() { shown = null; A.redraw(); A.touch(); }
-  let shown = null; const marks = () => (!foundOn || !A.world ? [] : (shown && shown.dim === A.dim ? shown : ((shown = hits.filter((h) => h.d === A.dim).slice(0, 3000).map((h) => ({ name: h.name, pos: h.pos, color: h.color, small: true }))), (shown.dim = A.dim), shown)));
+  let shown = null; const marks = () => A.X.marks().concat(found()), found = () => (!foundOn || !A.world ? [] : (shown && shown.dim === A.dim ? shown : ((shown = hits.filter((h) => h.d === A.dim).slice(0, 3000).map((h) => ({ name: h.name, pos: h.pos, color: h.color, small: true }))), (shown.dim = A.dim), shown)));
   function blocks(l) { hits = l; mark(); }
 
   // ---- time spent: how long players kept each chunk loaded ----
@@ -2740,9 +3102,9 @@ function startTools(A) {
   // ---- measuring, and the area that exports use ----
   const ms = { on: false, a: null, b: null, low: null, high: null, live: null };
   const area = () => { const b = ms.b || ms.live; if (!ms.a || !b) return null; const lo = [0, 1, 2].map((i) => Math.min(ms.a[i], b[i])), hi = [0, 1, 2].map((i) => Math.max(ms.a[i], b[i])); if (ms.b && ms.low !== null) { lo[1] = ms.low; hi[1] = ms.high; } return [lo, hi]; };
-  function measure(on) { ms.on = on; if (!on) ms.a = ms.b = ms.live = null; $('measure').hidden = !on; $('rulerBtn').setAttribute('aria-expanded', on); measureUI(); if (on && innerWidth <= 720) A.drawer(false); }
+  function measure(on) { ms.on = on; if (on) { A.X.filmUI(false); if (A.X.planningNow) A.X.planning(false); if (A.X.walking) A.X.stopWalk(); } if (!on) ms.a = ms.b = ms.live = null; $('measure').hidden = !on; $('rulerBtn').setAttribute('aria-expanded', on); measureUI(); if (on && innerWidth <= 720) A.drawer(false); }
   function measureUI() {
-    const box = area(), b = ms.b || ms.live; $('msHint').hidden = !!ms.b; $('msHint').textContent = ms.a ? 'Now click the opposite corner.' : 'Click the first corner, in 3D or on the map.'; $('msBody').hidden = !box; $('msBody').classList.toggle('pre', !ms.b); for (const i of ['msPng', 'msGlb', 'msStl', 'msLow', 'msHigh']) $(i).disabled = !ms.b;
+    const box = area(), b = ms.b || ms.live; $('msHint').hidden = !!ms.b; $('msHint').textContent = ms.a ? 'Now click the opposite corner.' : 'Click the first corner, in 3D or on the map.'; $('msBody').hidden = !box; $('msBody').classList.toggle('pre', !ms.b); for (const i of ['msPng', 'msGlb', 'msStl', 'msSchem', 'msLitem', 'msList', 'msLow', 'msHigh']) $(i).disabled = !ms.b;
     if (box) { const d = [0, 1, 2].map((i) => box[1][i] - box[0][i] + 1); $('msDist').textContent = Math.hypot(...[0, 1, 2].map((i) => b[i] - ms.a[i])).toFixed(1) + ' blocks'; $('msSize').textContent = d.map(num).join(' × '); $('msArea').textContent = num(d[0] * d[2]) + ' blocks'; $('msVol').textContent = num(d[0] * d[1] * d[2]) + ' blocks'; for (const [i, v] of [['msLow', box[0][1]], ['msHigh', box[1][1]]]) if (document.activeElement !== $(i)) $(i).value = v; }
     R.boxes = box ? [{ a: box[0], b: box[1].map((v) => v + 1), line: [ms.a, b].map((p) => p.map((v) => v + 0.5)) }] : []; A.redraw(); A.touch();
   }
@@ -2750,7 +3112,7 @@ function startTools(A) {
   for (const [i, k, o] of [['msLow', 'low', 'high'], ['msHigh', 'high', 'low']]) $(i).onchange = (e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) { ms[k] = v; if (ms.low > ms.high) ms[o] = v; } measureUI(); };
   /** A click while measuring. True when it was used here. */
   function click(p) {
-    if (!ms.on || !p) return false; if (!ms.a || ms.b) { ms.a = p; ms.b = null; ms.live = null; } else { ms.b = p; const [lo, hi] = [0, 1].map((k) => Math[k ? 'max' : 'min'](ms.a[1], p[1])); ms.low = lo; ms.high = hi; if (A.view === 'map') fit(); } measureUI(); return true;
+    if (A.X.planningNow) { if (p) A.X.planAt(p); return true; } if (!ms.on || !p) return false; if (!ms.a || ms.b) { ms.a = p; ms.b = null; ms.live = null; } else { ms.b = p; const [lo, hi] = [0, 1].map((k) => Math[k ? 'max' : 'min'](ms.a[1], p[1])); ms.low = lo; ms.high = hi; if (A.view === 'map') fit(); } measureUI(); return true;
   }
   /** From above only the ground was clicked, so take everything between the lowest and the highest point of the area. */
   async function fit() { const [lo, hi] = area(), b = ms.b, l = []; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) l.push([Math.round(lo[0] + ((hi[0] - lo[0]) * i) / 12), Math.round(lo[2] + ((hi[2] - lo[2]) * j) / 12)]); const ys = (await Promise.all(l.map(([x, z]) => call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null)))).filter(Boolean).map((c) => c.y); if (ms.b !== b || !ys.length) return; ms.low = Math.min(...ys) - 2; ms.high = Math.max(...ys) + 2; measureUI(); }
@@ -2765,7 +3127,7 @@ function startTools(A) {
   };
   let bounds = null;
   async function worldTab() {
-    const d = A.dim; bounds = await chunkBounds(); if (d !== A.dim) return; const w = bounds[2] - bounds[0] + 1, h = bounds[3] - bounds[1] + 1, opts = [1, 2, 4, 8, 16].filter((k) => k === 16 || (w / k) * (h / k) <= 9e8), was = +$('mapScale').value; $('mapScale').replaceChildren(...opts.map((k) => el('option', { value: k, textContent: `${num(Math.ceil(w / k))} × ${num(Math.ceil(h / k))} px${k === 1 ? '' : `, 1:${k}`}` }))); const good = opts.find((k) => (w / k) * (h / k) <= 2.6e8) || 16; $('mapScale').value = opts.includes(was) && was >= good ? was : good; $('mapPart').hidden = !bounds.part; compareUI();
+    const d = A.dim; bounds = await chunkBounds(); if (d !== A.dim) return; const w = bounds[2] - bounds[0] + 1, h = bounds[3] - bounds[1] + 1, opts = [1, 2, 4, 8, 16].filter((k) => k === 16 || (w / k) * (h / k) <= 9e8), was = +$('mapScale').value; $('mapScale').replaceChildren(...opts.map((k) => el('option', { value: k, textContent: `${num(Math.ceil(w / k))} × ${num(Math.ceil(h / k))} px${k === 1 ? '' : `, 1:${k}`}` }))); const good = opts.find((k) => (w / k) * (h / k) <= 2.6e8) || 16; $('mapScale').value = opts.includes(was) && was >= good ? was : good; $('mapPart').hidden = !bounds.part; compareUI(); A.X.tab();
   }
   /** Draws x0..x1, z0..z1 at 1:k and saves it. */
   const saveMap = ([x0, z0, x1, z1], k, name) => task('Drawing the map', async (j) => {
@@ -2828,20 +3190,230 @@ function startTools(A) {
 
   let shownAt = 0;
   return {
-    spent: (cx, cz) => { const h = A.dim && heat(A.dim); return h ? hours(h.at.get(cx + ',' + cz) || 0) : null; }, store, iconFor, itemIcon, inventory, textures, want, click, hover, measure, under, over, marks, blocks, resume, settle, findUI, worldTab, saveMap, saveModel, compare, area, ms, heat, get kind() { return kind; }, set kind(k) { kind = k; hits = []; only = null; }, get hits() { return hits; }, get lib() { return lib; }, get cmp() { return cmp; }, get busy() { return !!job; }, get loading() { return fetching; }, own,
+    spent: (cx, cz) => { const h = A.dim && heat(A.dim); return h ? hours(h.at.get(cx + ',' + cz) || 0) : null; }, store, iconFor, itemIcon, inventory, textures, want, click, hover, measure, under, over, marks, blocks, task, save, go, chunkBounds, get picking() { return ms.on || A.X.planningNow; }, resume, settle, findUI, worldTab, saveMap, saveModel, compare, area, ms, heat, get kind() { return kind; }, set kind(k) { kind = k; hits = []; only = null; }, get hits() { return hits; }, get lib() { return lib; }, get cmp() { return cmp; }, get busy() { return !!job; }, get loading() { return fetching; }, own,
     ready() { settled = true; lastPose = ''; }, bookmarks: () => own().filter((b) => A.dim && b.dim === A.dim.label).map((b) => ({ name: b.name, pos: b.pos, color: '#10b981' })),
     /** New answers from the survey. */
-    surveyed(done) { const now = performance.now(); if (!done && now - shownAt < 1500) return; shownAt = now; if (!$('t-find').hidden || hits.length || done) findUI(); heatUI(); if (heatOn) A.redraw(); },
-    dim() { shown = null; if (ms.on) { ms.a = ms.b = ms.live = null; measureUI(); } R.boxes = []; if (cmp && cmp.d !== A.dim) clearCompare(); bmUI(); heatUI(); findUI(true); if (!$('t-world').hidden) worldTab(); compareUI(); },
-    world() { settled = false; hits = []; only = null; if (job) job.stop = true; clearCompare(); measure(false); },
+    surveyed(done) { const now = performance.now(); if (!done && now - shownAt < 1500) return; shownAt = now; if (!$('t-find').hidden || hits.length || done) findUI(); heatUI(); if (!$('t-world').hidden || done) A.X.lagUI(); if (heatOn) A.redraw(); },
+    dim() { shown = null; if (ms.on) { ms.a = ms.b = ms.live = null; measureUI(); } R.boxes = []; if (cmp && cmp.d !== A.dim) clearCompare(); bmUI(); heatUI(); findUI(true); if (!$('t-world').hidden) worldTab(); compareUI(); A.X.dim(); },
+    world() { settled = false; hits = []; only = null; if (job) job.stop = true; clearCompare(); measure(false); A.X.world(); },
   };
+}
+
+// ---------- schematics, materials, slime chunks, portal planner, heavy chunks, live view, backups, walking, videos and the web map. A: what app.js shares ----------
+function startMore(A) {
+  const { $, el, row, tool, dot, spot, heading, toast, pretty, call, workers, ownerOf, S, R, M, cam, inApp, api, T } = A, num = (n) => Math.round(n).toLocaleString(), store = T.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), key = (x, z) => x + ',' + z;
+  const dims = () => (A.world ? A.world.dims : []), stampOf = (t, time = true) => new Date(t).toLocaleString(undefined, time ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }), size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+
+  // ---- a window for lists and books ----
+  const sheet = $('sheet'); $('shClose').onclick = () => sheet.close(); sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };
+  function open(title, body, tools = []) { $('shName').textContent = title; $('shTools').replaceChildren(...tools); $('shBody').replaceChildren(...[body].flat()); if (!sheet.open) sheet.showModal(); $('shBody').scrollTop = 0; }
+  const readBook = (t) => open(t[5] || 'Book and quill', [t[6] ? el('p', { className: 'hint', textContent: 'By ' + t[6] }) : null, ...t[4].split('\n\n').map((p, i) => el('div', { className: 'page' }, el('small', { textContent: `Page ${i + 1}` }), el('p', { textContent: p })))].filter(Boolean));
+
+  // ---- the selected area as a schematic, and what it takes to build it ----
+  /** Runs one question per chunk of the selected area. */
+  async function eachChunk(j, ask, use) {
+    const [lo, hi] = T.area(), box = [...lo, ...hi], list = []; await A.indexAll(lo[0], lo[2], hi[0], hi[2]); for (let z = lo[2] >> 4; z <= hi[2] >> 4; z++) for (let x = lo[0] >> 4; x <= hi[0] >> 4; x++) if (A.exists(x, z)) list.push([x, z]); let next = 0, done = 0, bad = 0;
+    await Promise.all(Array.from({ length: workers.length * 2 }, async () => { while (next < list.length && !j.stop) { const [cx, cz] = list[next++], r = await call(ownerOf(cx, cz), ask(cx, cz, box)).catch(() => { bad++; return null; }); if (r && !j.stop) use(r); j.at(++done / list.length); } })); return bad;
+  }
+  const saveSchematic = (kind) => T.task('Reading the blocks', async (j) => {
+    const [lo, hi] = T.area(), n = [0, 1, 2].reduce((a, i) => a * (hi[i] - lo[i] + 1), 1); if (n > 6e7) throw new Error(`That area has room for ${num(n)} blocks. One file can hold 60 million, so select a smaller one.`); const v = A.dim.kind === 'demo' ? 3955 : A.world.info.dataVersion || 0, version = v >= FLAT ? v : FOR_OLD, s = new Schematic(lo, hi);
+    const bad = await eachChunk(j, (cx, cz, box) => ({ op: 'grab', cx, cz, box, version, contents: true }), (g) => s.add(g)); if (j.stop) return; if (!s.count) throw new Error('There are no blocks in that area.'); j.t = 0; j.at(1, 'Writing the file'); const file = await s[kind](version, (A.world.info.name || 'World').replace(/\./g, ' ')); T.save([file], `area.${kind === 'schem' ? 'schem' : 'litematic'}`, 'application/octet-stream');
+    toast([`Saved to your Downloads folder, ${num(s.count)} blocks.`, kind === 'schem' ? 'Put it in the schematics folder of WorldEdit.' : 'Put it in the schematics folder of your game.', s.left ? `What is inside ${num(s.left)} chests, signs and other blocks is not included, because this world was saved by an older version.` : '', s.lost ? `${num(s.lost)} blocks of mods have no name here and were left out.` : '', bad ? `${bad} damaged chunks were left out.` : ''].filter(Boolean).join(' '), true);
+  });
+  $('msSchem').onclick = () => saveSchematic('schem'); $('msLitem').onclick = () => saveSchematic('litematic');
+  $('msList').onclick = () => T.task('Counting the blocks', async (j) => {
+    const [lo, hi] = T.area(), n = new Map(); let blocks = 0; const bad = await eachChunk(j, (cx, cz, box) => ({ op: 'tally', cx, cz, box }), (r) => { for (const [name, p, k] of r) { blocks += k; for (const [i, m] of itemsToPlace(name, p)) n.set(i, (n.get(i) || 0) + k * m); } }); if (j.stop) return; if (!blocks) throw new Error('There are no blocks in that area.');
+    const l = [...n].sort((a, b) => b[1] - a[1]), name = (i) => pretty(i.replace(/^.*:/, '')), lines = (sep, q) => [['Item', 'Count', 'Stacks'], ...l.map(([i, k]) => [q(name(i)), k, q(stacksText(k, stackOf(i)))])].map((r) => r.join(sep)).join('\n'), f = el('input', { type: 'search', className: 'filter', placeholder: 'Filter by name', ariaLabel: 'Filter by name' }), body = el('tbody');
+    const fill = () => { const q = f.value.trim().toLowerCase(); body.replaceChildren(...l.filter(([i]) => name(i).toLowerCase().includes(q)).map(([i, k]) => el('tr', {}, el('td', {}, el('span', { className: 'withIcon' }, T.itemIcon(i), name(i))), el('td', { className: 'mono', textContent: num(k) }), el('td', { className: 'mono soft', textContent: stacksText(k, stackOf(i)) })))); }; f.oninput = fill; fill();
+    const copy = el('button', { className: 'btn', textContent: 'Copy', on: { click: async () => { try { await navigator.clipboard.writeText(lines('\t', String)); copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 2000); } catch (e) { toast('The list could not be copied. Save it instead.'); } } } }), csv = el('button', { className: 'btn', on: { click: () => T.save(['\ufeff' + lines(',', (t) => `"${t}"`)], 'materials.csv', 'text/csv') } }, icon('download'), 'Save .csv');
+    open('Materials', [el('p', { className: 'hint', textContent: `${num(blocks)} blocks in ${[0, 1, 2].map((i) => num(hi[i] - lo[i] + 1)).join(' × ')}. Doors, beds and tall plants count once, and things that were not placed by hand, such as flowing water, are left out.${bad ? ` ${bad} damaged chunks could not be counted.` : ''}` }), l.length > 12 ? f : null, el('table', {}, body)].filter(Boolean), [copy, csv]);
+  });
+
+  // ---- slime chunks ----
+  let slime = false; const slimePics = new Map(), seed = () => { const s = A.world && A.dim && A.dim.label === 'Overworld' ? A.world.info.seed : undefined; return s === undefined || s === null || !/^-?\d+$/.test(s) ? null : s; }, slimeBits = new Map();
+  const slimes = (rx, rz) => { const k = seed() + '|' + key(rx, rz); let b = slimeBits.get(k); if (!b) { slimeBits.set(k, (b = slimeRegion(seed(), rx, rz))); if (slimeBits.size > 3000) slimeBits.delete(slimeBits.keys().next().value); } return b; };
+  $('slimeOn').onchange = (e) => { slime = e.target.checked; if (slime && A.view !== 'map') A.setView('map'); if (slime && M.s < 0.1) toast('Zoom in to see the slime chunks.'); A.redraw(); };
+  function slimePic(rx, rz) { const k = seed() + '|' + key(rx, rz); let c = slimePics.get(k); if (!c) { const im = new ImageData(32, 32); slimes(rx, rz).forEach((v, i) => { if (v) im.data.set([124, 214, 90, 120], i * 4); }); c = el('canvas', { width: 32, height: 32 }); c.getContext('2d').putImageData(im, 0, 0); slimePics.set(k, c); if (slimePics.size > 1500) slimePics.delete(slimePics.keys().next().value); } return c; }
+
+  // ---- chunks that are heavy for the game ----
+  const LOADS = { score: ['Everything', null], mobs: ['Mobs', 0, 'mob'], items: ['Dropped items', 1, 'dropped item'], other: ['Frames, carts and stands', 2, 'other entity'], tiles: ['Chests, signs and machines', 3, 'block with data'], hoppers: ['Hoppers', 4, 'hopper'], bytes: ['Size on disk', 5] }, weigh = (v) => v[0] + v[1] * 0.5 + v[2] * 0.3 + v[3] * 0.1 + v[4] * 1.5 + v[5] / 5e4, plural = (n, t) => `${num(n)} ${n === 1 ? t : t === 'other entity' ? 'other entities' : t === 'block with data' ? 'blocks with data' : t + 's'}`;
+  $('lagKind').replaceChildren(...Object.entries(LOADS).map(([k, [t]]) => el('option', { value: k, textContent: t }))); $('lagKind').onchange = () => lagUI(); let heavy = [], lagMap = false; $('lagOn').onchange = (e) => { lagMap = e.target.checked; if (lagMap && A.view !== 'map') A.setView('map'); A.redraw(); };
+  function lagUI() {
+    if (!A.world || !A.dim) return; const sc = A.world.scan || {}, f = (A.dim.survey && A.dim.survey.load) || [], by = new Map(), kind = $('lagKind').value, at = LOADS[kind][1]; for (let i = 0; i < f.length; i += 8) { const k = key(f[i], f[i + 1]); let v = by.get(k); if (!v) by.set(k, (v = { cx: f[i], cz: f[i + 1], v: [0, 0, 0, 0, 0, 0] })); for (let q = 0; q < 6; q++) v.v[q] += f[i + 2 + q]; }
+    const val = (c) => (at === null ? weigh(c.v) : c.v[at]); heavy = [...by.values()].filter((c) => val(c) >= (at === null ? 3 : 1)).sort((a, b) => val(b) - val(a)).slice(0, 40); const top = heavy.length ? val(heavy[0]) : 1; for (const c of heavy) c.part = val(c) / top;
+    const parts = (c) => ['mobs', 'items', 'hoppers', 'tiles', 'other'].map((k) => [k, c.v[LOADS[k][1]]]).filter(([k, n]) => n && k !== kind).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => plural(n, LOADS[k][2])), name = (c) => (kind === 'bytes' ? size(c.v[5]) : at === null ? parts(c).join(', ') || size(c.v[5]) + ' on disk' : plural(c.v[at], LOADS[kind][2]));
+    $('lagList').replaceChildren(...heavy.slice(0, 20).map((c) => row({ icon: el('i', { className: 'weight', style: `--w:${Math.max(6, Math.round(c.part * 100))}%` }), name: name(c), sub: at === null ? (c.v[5] ? size(c.v[5]) + ' on disk' : '') : parts(c).join(', '), at: `${c.cx * 16 + 8} ${c.cz * 16 + 8}`, go: () => { A.away(); A.flyTo(c.cx * 16 + 8, null, c.cz * 16 + 8); } }))); $('lagMsg').textContent = sc.on ? `Reading the world, ${Math.floor((sc.done / Math.max(1, sc.total)) * 100)}%.` : sc.left ? 'This world is large, so it is only read when you ask. Open Search and choose Search the whole world.' : heavy.length ? 'The chunks that give the game the most to do, as they were saved.' : 'Nothing stands out in this dimension.'; if (lagMap) A.redraw();
+  }
+
+  // ---- portal planner ----
+  const plan = { on: false, at: null, r: null, d: null }; $('planGo').onclick = () => planning(!plan.on);
+  function planning(on) { plan.on = on; if (on) { if (T.ms.on) T.measure(false); filmUI(false); if (!A.dim || !(A.dim.label === 'Overworld' || A.dim.nether)) { plan.on = false; toast('Portals link the Overworld and the Nether. Go to one of them first.'); } } planUI(); }
+  const gates = (d) => (d && d.survey ? (d.survey.gates ||= groupPortals(d.survey.portals)) : []), otherDim = (d) => dims().find((q) => (d.nether ? q.label === 'Overworld' : q.nether));
+  function planAt(p) { const d = A.dim, at = [p[0], p[1] + 1, p[2]]; Object.assign(plan, { on: false, at, d, r: planPortal(at, gates(d), gates(otherDim(d)), !!d.nether, A.world.info.dataVersion) }); planUI(); A.drawer(true); A.tab('find'); T.kind = 'portals'; T.findUI(true); $('t-find').scrollTop = 0; }
+  function planUI() {
+    $('planGo').textContent = plan.on ? 'Cancel' : plan.r ? 'Plan another portal' : 'Plan a portal'; $('planMsg').textContent = plan.on ? 'Click the block your portal will stand on, in 3D or on the map.' : plan.r ? '' : 'Shows where to build the other side so that both portals lead to each other.'; $('planMsg').hidden = !$('planMsg').textContent; const r = plan.r, out = $('planOut'); out.replaceChildren(); A.redraw(); A.touch(); if (!r || plan.on) return;
+    const side = plan.d.nether ? 'Overworld' : 'Nether', here = plan.d.nether ? 'Nether' : 'Overworld', other = otherDim(plan.d), sc = A.world.scan || {}, to = (d, pos) => () => T.go({ d, pos });
+    out.append(row({ icon: dot('#c084fc'), name: 'Your portal', sub: here, at: spot(plan.at), go: to(plan.d, plan.at) }), row({ icon: dot('#34d399'), name: 'Build the other one here', sub: side, at: spot(r.to), go: other ? to(other, r.to) : null, title: 'Any height close to this works too' }));
+    out.append(el('p', { className: r.both ? 'hint' : 'hint warn', textContent: r.both ? 'These two will lead to each other, both ways.' : r.rival.side === 'there' ? `The portal at ${spot(r.rival.portal.at)} in the ${side} is closer, so yours would lead there instead.` : `Coming back would end at your portal at ${spot(r.rival.portal.at)} instead, because it is closer. Build this one farther away from it.` }), el('p', { className: 'hint', textContent: r.now ? `Until you build the other one, yours leads to the portal that stands at ${spot(r.now.at)} in the ${side}${r.nowBack ? '' : ', and that one leads somewhere else'}.` : 'If you light only this one, the game builds the other by itself somewhere near that spot, often in a cave.' }));
+    if (sc.left || sc.on) out.append(el('p', { className: 'hint warn', textContent: sc.on ? 'The world is still being read, so a portal could be missing from this answer.' : 'This world has not been read completely, so a portal could be missing from this answer. Choose Search the whole world below.' })); out.append(el('button', { className: 'btn quiet', textContent: 'Clear', on: { click: () => { plan.r = plan.at = null; planUI(); } } }));
+  }
+  const planMarks = () => { if (!plan.r || !A.dim) return []; const o = []; if (A.dim === plan.d) o.push({ name: 'Your portal', pos: plan.at, color: '#c084fc' }); else if (A.dim === otherDim(plan.d)) o.push({ name: 'Build the other one here', pos: plan.r.to, color: '#34d399' }); return o; };
+
+  // ---- live view: what the game saves shows up by itself ----
+  const live = { on: store.get('mcwv-live', true) !== false, seen: new Map(), busy: false, level: 0, turn: 0, used: false, last: 0, since: 0, again: 0, todo: new Map(), key: '' }, relOf = (e) => { const m = e && e.file && e.file.url && /\/api\/file\/([^/]+)\/(.+)$/.exec(e.file.url); return m ? [m[1], m[2].split('/').map(decodeURIComponent).join('/')] : null; };
+  $('liveRow').hidden = $('liveMsg').hidden = !inApp; $('liveOn').checked = live.on; $('liveOn').onchange = (e) => { live.on = e.target.checked; store.set('mcwv-live', live.on); liveUI(); };
+  const canLive = () => inApp && live.on && A.world && A.openId && A.dim && A.dim.kind === 'region' && relOf(A.world.level);
+  function liveUI() { const t = !inApp || !A.world ? '' : !A.openId ? 'Only for worlds from the list, not for .zip files.' : !live.on ? '' : live.used ? (live.last ? `Minecraft has this world open. Last change at ${new Date(live.last).toLocaleTimeString()}.` : 'Minecraft has this world open. Changes appear when the game saves: every few minutes, and when you open its menu.') : live.last ? `Last change at ${new Date(live.last).toLocaleTimeString()}.` : 'Changes appear here while you play.'; if ($('liveMsg').textContent !== t) $('liveMsg').textContent = t; $('liveMsg').hidden = !t; $('liveOn').disabled = !!A.world && !A.openId; }
+  /** Region files to ask about: what is on screen, and a few of the others each time. */
+  function watched() {
+    const rs = A.dim.regions, near = new Set(), v = A.seen(); for (const r of rs) if (r.x >= v[0] && r.x <= v[2] && r.z >= v[1] && r.z <= v[3]) near.add(r); let l = [...near]; if (l.length > 160) l = l.slice(0, 160); for (let i = 0; i < Math.min(40, rs.length); i++) { const r = rs[live.turn++ % rs.length]; if (!near.has(r)) l.push(r); }
+    const ents = new Map((A.dim.entities || []).map((r) => [key(r.x, r.z), r])); return l.flatMap((r) => [[r, false], [ents.get(key(r.x, r.z)), true]]).filter(([r]) => r);
+  }
+  async function look() {
+    if (live.busy || document.hidden || T.busy || X.filming || !canLive()) return liveUI(); live.busy = true; const w = A.world, d = A.dim, id = A.openId, [k] = relOf(w.level); if (live.key !== id + k) { live.key = id + k; live.seen.clear(); live.todo.clear(); live.level = live.last = 0; live.since = Math.floor(A.openedAt / 1000) - 5; }
+    try {
+      const list = watched(), r = await fetch(`/api/changes/${k}/${id}`, { method: 'POST', body: [relOf(w.level)[1], ...list.map(([q]) => relOf(q.e)[1])].join('\n') }); if (!r.ok) return; const b = new Uint8Array(await r.arrayBuffer()), dv = new DataView(b.buffer), REC = 8200; if (w !== A.world || d !== A.dim) return; live.used = b[0] === 1; const level = Number(dv.getBigUint64(1, true)), heads = [], land = [], ents = [];
+      list.forEach(([q, isEnt], i) => { const o = 1 + (i + 1) * REC, h = b.slice(o + 8, o + REC), name = q.e.file.url, was = live.seen.get(name); if (!h.some(Boolean)) return; live.seen.set(name, h); const l = savedAgain(was, h, live.since); if (!l.length) return; q.e.file.size = Number.MAX_SAFE_INTEGER; heads.push({ k: key(q.x, q.z), ents: isEnt, h: h.slice(0, 4096) }); for (const c of l) (isEnt ? ents : land).push([q.x * 32 + (c & 31), q.z * 32 + (c >> 5)]); let t = live.todo.get(name); if (!t) live.todo.set(name, (t = { d, r: q, ents: isEnt, only: new Set() })); for (const c of l) t.only.add(c); });
+      if (heads.length) { live.last = Date.now(); await A.freshen({ add: [], heads, land, ents }); } if (w !== A.world) return; const t = Date.now(); if ((live.level && level !== live.level) || (level && !live.level && level > A.openedAt) || (live.last && t - live.last < 60000 && t - live.again > 30000)) { live.again = t; await relist(w, k, id); } live.level = level; await resurvey(w);
+    } catch (e) { console.warn('live', e.message); } finally { live.busy = false; liveUI(); }
+  }
+  /** New region files and dimensions, and where the players are now. */
+  async function relist(w, k, id) {
+    const s = scanWorlds(A.diskEntries(await api(`again/${k}/${id}`))), f = s.worlds.find((q) => q.root === w.root); if (!f || w !== A.world) return; diskBlocks.clear(); f.info = await readWorldInfo(f); if (w !== A.world) return; const add = []; let more = false;
+    for (const d of f.dims) { const o = w.dims.find((q) => q.label === d.label); if (!o) { d.hung = []; d.survey = A.noSurvey(); w.dims.push(d); more = true; continue; } for (const [to, l, ents, mcc] of [['regions', d.regions, false, false], ['entities', d.entities, true, false], ['mcc', d.mcc, false, true], ['entMcc', d.entMcc, true, true]]) { const had = new Set((o[to] ||= []).map((r) => key(r.x, r.z))); for (const r of l || []) if (!had.has(key(r.x, r.z))) { o[to].push(r); if (o === A.dim) add.push({ x: r.x, z: r.z, e: r.e, ents, mcc }); } } }
+    if (add.length) { live.last = Date.now(); await A.freshen({ add, heads: [], land: [], ents: [] }); } if (w !== A.world) return; f.info.people ||= f.info.players; for (const p of f.info.people) { const o = (w.info.people || []).find((q) => q.uuid && q.uuid === p.uuid); if (o && !/^Player /.test(o.name)) p.name = o.name; if (o) { p.stats ||= o.stats; p.adv ||= o.adv; } } w.info = f.info; A.infoChanged(more);
+  }
+  /** Search, portals and the rest follow once the first reading of the world is done. */
+  async function resurvey(w) {
+    const sc = w.scan; if (!sc || sc.on || !live.todo.size) return; const jobs = [...live.todo.values()]; live.todo.clear(); let any = false;
+    for (const j of jobs) { if (!j.ents && sc.left) continue; const mcc = ((j.ents ? j.d.entMcc : j.d.mcc) || []).filter((q) => q.x >> 5 === j.r.x && q.z >> 5 === j.r.z), only = [...j.only], r = await call(workers[Math.abs(j.r.x * 3 + j.r.z) % workers.length], { op: 'survey', r: j.r, mcc, ents: j.ents, only }).catch(() => null); if (!r || w !== A.world) continue; merge(j.d, r, new Set(only.map((c) => key(j.r.x * 32 + (c & 31), j.r.z * 32 + (c >> 5)))), j.ents); any = true; } if (any) A.surveyed();
+  }
+  /** Replaces what was known about some chunks. ents: these came from an entity file; older versions keep both in one place. */
+  function merge(d, r, at, ents) {
+    const s = d.survey, here = (x, z) => at.has(key(Math.floor(x) >> 4, Math.floor(z) >> 4)), both = !ents && !(d.entities || []).length, flat = (l, n, drop) => { const o = []; for (let i = 0; i < l.length; i += n) if (!drop(l, i)) for (let q = 0; q < n; q++) o.push(l[i + q]); return o; };
+    s.boxes = s.boxes.filter((b) => !here(b[1], b[3]) || !(both || !!b[5] === ents)).concat(r.boxes); s.texts = s.texts.filter((b) => !here(b[1], b[3]) || !(both || !!b[8] === ents)).concat(r.texts); if (ents || both) { s.mobs = s.mobs.filter((m) => !here(m.pos[0], m.pos[2])).concat(r.mobs); d.hung = (d.hung || []).filter((p) => !here(p.x, p.z)).concat(r.pics); A.world.placed = null; }
+    s.load = flat(s.load, 8, (l, i) => at.has(key(l[i], l[i + 1])) && (both || (l[i + 7] + l[i + 5] === 0) === ents)).concat(r.load); if (ents) return; s.heat = flat(s.heat, 3, (l, i) => at.has(key(l[i], l[i + 1]))).concat(r.heat); s.portals = flat(s.portals, 3, (l, i) => here(l[i], l[i + 2])).concat(r.portals); s.gates = null; const had = new Set(s.starts.map((q) => JSON.stringify(q))); s.starts = s.starts.concat(r.starts.filter((q) => !had.has(JSON.stringify(q))));
+  }
+  if (inApp) setInterval(look, 3000);
+
+  // ---- backups ----
+  let backups = null; const backupUI = async () => { if (!inApp) return; $('backup').hidden = !A.openId; try { backups = (await api('backup/where')).folder; } catch (e) { return; } $('bkMsg').textContent = backups ? `Goes to ${backups}` : 'You choose the folder the first time.'; $('bkFolder').hidden = !backups; };
+  $('bkFolder').onclick = async () => { await api('backup/choose').catch((e) => toast(e.message)); backupUI(); };
+  $('bkGo').onclick = () => T.task('Making a backup', async (j) => {
+    const two = (n) => String(n).padStart(2, '0'), t = new Date(), stamp = `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}-${two(t.getMinutes())}`; let over = false; const job = api(`backup/make/${A.openId}/${encodeURIComponent(stamp)}`).finally(() => { over = true; });
+    (async () => { while (!over) { await wait(300); if (over) return; if (j.stop) return void api('backup/stop').catch(() => {}); const p = await api('backup/where').catch(() => null); if (p && p.total && !over) { j.t = 0; j.at(p.done / p.total, `Making a backup, ${size(p.done)} of ${size(p.total)}`); } } })();
+    const r = await job; backupUI(); if (r.cancelled) return; toast([`Backup saved: ${r.path.replace(/^.*[\\/]/, '')}, ${size(r.size)}.`, r.missed.length ? `${r.missed.length} files could not be read and are missing from it.` : '', r.used ? 'Minecraft had the world open, so what it saved in the meantime may be incomplete. For a perfect copy, close the world first.' : ''].filter(Boolean).join(' '), !r.missed.length);
+  });
+
+  // ---- walking ----
+  const walk = { on: false, p: null, was: null, bodies: new Map() }, EMPTY = { b: [], k: 0 }, WALL = { b: FULL_BOX, k: 0 }, gl = $('gl'), locked = () => document.pointerLockElement === gl;
+  function inside(x, y, z) {
+    const cx = x >> 4, cz = z >> 4, k = key(cx, cz); let c = walk.bodies.get(k); if (!c) { const there = A.exists(cx, cz); if (there === false) return WALL; if (there === undefined) return null; walk.bodies.set(k, (c = { v: null })); call(ownerOf(cx, cz), { op: 'bodies', cx, cz }).then((v) => { c.v = v || { minY: 0, H: 0, table: [EMPTY] }; A.touch(); }, () => { c.v = { minY: 0, H: 0, table: [EMPTY] }; }); if (walk.bodies.size > 250) walk.bodies.delete(walk.bodies.keys().next().value); }
+    if (!c.v) return null; const h = y - c.v.minY; return h < 0 ? WALL : h >= c.v.H ? EMPTY : c.v.table[c.v.ids[(h << 8) | ((z & 15) << 4) | (x & 15)]];
+  }
+  const jumpKey = () => (A.P.K.action('Space') === 'up' ? 'Space' : A.P.name('up'));
+  function walkUI() { $('walkBtn').setAttribute('aria-pressed', walk.on); $('walk').hidden = $('cross').hidden = !walk.on; if (walk.on) $('walkMsg').replaceChildren(...[[['forward', 'left', 'back', 'right'].map((a) => A.P.name(a)).join(' '), 'Walk'], [jumpKey(), 'Jump'], [A.P.name('fast'), 'Run'], locked() ? ['Esc', 'Free the mouse'] : ['Click', 'Look with the mouse']].map(([k, t]) => el('span', {}, el('kbd', { textContent: k }), t))); A.touch(); }
+  async function startWalk() {
+    if (walk.on || !A.world) return; if (X.filming || walk.going) return; walk.going = true; try { gl.requestPointerLock && Promise.resolve(gl.requestPointerLock()).catch(() => {}); } catch (e) { /* dragging works too */ }
+    try {
+      const d = A.dim, map = A.view === 'map', mid = map ? null : A.middle(), [x, y, z] = (A.sel || mid || [map ? M.x : cam.x, map ? 999 : cam.y, map ? M.z : cam.z]).map(Math.floor); walk.bodies.clear(); await A.indexAll(x - 1, z - 1, x + 1, z + 1); let at; for (let i = 0; i < 400 && (at = Walker.standing(inside, x, y + 1, z, d.noSky ? 0 : -64, d.nether ? 125 : 400)) === undefined; i++) await wait(20);
+      if (d !== A.dim) return; if (at === undefined || at === null || A.exists(x >> 4, z >> 4) !== true) { if (locked()) document.exitPointerLock(); return toast('There is nowhere to stand there. Look at some ground first.'); }
+      T.measure(false); planning(false); filmUI(false); walk.was = { slice: S.slice, caves: S.caves, open: A.open }; walk.on = true; walk.p = new Walker(inside, [x + 0.5, at, z + 0.5]); A.setView('3d'); A.drawer(false); A.select(null); A.setSlice(1e6); A.setCaves(true); cam.pitch = map ? 0.1 : Math.max(-0.5, Math.min(0.35, cam.pitch)); [cam.x, cam.y, cam.z] = [walk.p.x, walk.p.eye, walk.p.z]; A.schedule(); walkUI();
+    } finally { walk.going = false; }
+  }
+  function stopWalk() { if (!walk.on) return; walk.on = false; if (locked()) document.exitPointerLock(); const w = walk.was; walk.bodies.clear(); A.setCaves(w.caves); if (w.slice < 1e6 && cam.y < w.slice) A.setSlice(w.slice); if (w.open) A.drawer(true); walkUI(); }
+  $('walkBtn').onclick = (e) => { e.currentTarget.blur(); walk.on ? stopWalk() : startWalk(); }; $('walkStop').onclick = stopWalk;
+  gl.addEventListener('click', () => { if (walk.on && !locked() && !walk.dragged) { try { Promise.resolve(gl.requestPointerLock()).catch(() => {}); } catch (e) { /* dragging works too */ } } }); document.addEventListener('pointerlockchange', () => { if (walk.on) walkUI(); else if (locked() && !walk.going) document.exitPointerLock(); });
+  document.addEventListener('mousemove', (e) => { if (!walk.on || !locked() || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, e.movementX, e.movementY, { ...A.P.camera, turn: true }); A.touch(); });
+  function walkStep(dt, held) { const p = walk.p; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) inside(Math.floor(p.x) + dx * 12, 0, Math.floor(p.z) + dz * 12); p.step(dt, { f: held('forward') - held('back'), r: held('right') - held('left'), jump: !!held('up'), fast: !!held('fast'), yaw: cam.yaw }); if (cam.x !== p.x || cam.y !== p.eye || cam.z !== p.z) { [cam.x, cam.y, cam.z] = [p.x, p.eye, p.z]; A.touch(); } }
+
+  // ---- flights and videos ----
+  const SIZES = [['1280x720', '720p'], ['1920x1080', '1080p'], ['2560x1440', '1440p'], ['3840x2160', '4K']], film = { shown: false, at: new Map(), play: null }, vid = { size: store.get('mcwv-video', '1920x1080'), fps: 30, len: store.get('mcwv-video-len', 20) }; for (const i of ['filmSize', 'tlSize']) { $(i).replaceChildren(...SIZES.map(([v, t]) => el('option', { value: v, textContent: t }))); $(i).value = SIZES.some(([v]) => v === vid.size) ? vid.size : '1920x1080'; $(i).onchange = (e) => { vid.size = e.target.value; store.set('mcwv-video', vid.size); for (const o of ['filmSize', 'tlSize']) $(o).value = vid.size; }; }
+  const points = () => { let l = film.at.get(A.dim); if (!l) film.at.set(A.dim, (l = [])); return l; }, pose = () => ({ x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch }), put = (v) => { Object.assign(cam, v); M.x = cam.x; M.z = cam.z; A.touch(); }; let flightOf = null, flight = null; const path = () => { const l = points(), k = JSON.stringify(l); if (k !== flightOf) { flightOf = k; flight = l.length > 1 ? new Flight(l) : null; } return flight; };
+  function filmUI(on) {
+    if (on !== undefined) { film.shown = on; if (on) { if (T.ms.on) T.measure(false); plan.on = false; if (A.view === 'map') A.setView('3d'); } else stopPlay(); } $('film').hidden = !film.shown; $('filmBtn').setAttribute('aria-expanded', film.shown); A.redraw(); if (!film.shown || !A.dim) return; const l = points(), two = l.length > 1;
+    $('filmList').replaceChildren(...l.map((p, i) => row({ icon: el('span', { className: 'nth', textContent: i + 1 }), name: i === 0 ? 'Start' : i === l.length - 1 ? 'End' : `Point ${i + 1}`, at: spot([p.x, p.y, p.z]), go: () => { stopPlay(); if (A.view === 'map') A.setView('3d'); put(p); A.schedule(); }, extra: tool('trash', `Delete point ${i + 1}`, () => { l.splice(i, 1); filmUI(); }) }))); $('filmMsg').textContent = !l.length ? 'Fly to where the video should start and add that view.' : !two ? 'Now fly on and add the next view.' : ''; $('filmMsg').hidden = two; for (const i of ['filmPlay', 'filmSave']) $(i).disabled = !two; $('filmPlay').textContent = film.play ? 'Stop' : 'Preview'; $('filmLen').value = vid.len; $('oFilmLen').textContent = `${vid.len} seconds`; $('filmLen').style.setProperty('--p', ((vid.len - 3) / 117) * 100 + '%');
+  }
+  $('filmBtn').onclick = () => filmUI(!film.shown); $('filmClose').onclick = () => filmUI(false); $('filmAdd').onclick = () => { stopPlay(); if (walk.on) return addPoint(); if (A.view === 'map') return toast('Switch to 3D first. The video shows what the camera sees.'); addPoint(); }; function addPoint() { points().push(pose()); filmUI(); }
+  $('filmLen').oninput = (e) => { vid.len = +e.target.value; store.set('mcwv-video-len', vid.len); filmUI(); }; $('filmPlay').onclick = () => { if (film.play) return stopPlay(); if (walk.on) stopWalk(); if (A.view === 'map') A.setView('3d'); film.play = { t: performance.now(), was: pose() }; filmUI(); }; function stopPlay() { if (!film.play) return; put(film.play.was); film.play = null; A.schedule(); filmUI(); }
+  function playStep(now) { const t = (now - film.play.t) / 1000 / vid.len, f = path(); if (!f || t > 1.02) return stopPlay(); put(f.at(t)); }
+  /** Takes over the view to make a video. draw(v, w, h) adds the pictures. */
+  const makeVideo = (name, file, draw) => T.task(name, async (j) => {
+    const [w, h] = vid.size.split('x').map(Number), fps = +$('filmFps').value, was = pose(); stopPlay(); if (walk.on) stopWalk(); const v = await videoMaker(w, h, fps); X.filming = true; document.body.classList.add('filming'); let parts = null; const keep = await navigator.wakeLock?.request('screen').catch(() => null);
+    try { await draw(j, v, w, h, fps); if (!j.stop) { j.t = 0; j.at(1, 'Finishing the video'); parts = await v.finish(); } } finally { v.stop(); if (keep) keep.release().catch(() => {}); X.filming = false; document.body.classList.remove('filming'); put(was); A.filmed(); filmUI(); } if (!parts) return; T.save(parts, file, 'video/mp4'); toast(`Saved to your Downloads folder, ${(v.count / fps).toFixed(0)} seconds.`, true);
+  });
+  $('filmSave').onclick = () => { const f = path(); if (!f) return; if (A.view === 'map') A.setView('3d'); makeVideo('Making the video', 'flight.mp4', async (j, v, w, h, fps) => { const n = Math.max(2, Math.round(vid.len * fps)); for (let i = 0; i < n && !j.stop; i++) { Object.assign(cam, f.at(i / (n - 1))); await A.settled(() => j.stop); A.shoot(w, h); await v.add(gl); j.at(i / n, `Making the video, ${Math.floor((i / n) * 100)}%`); } }); };
+
+  // ---- timelapse of several copies ----
+  const lapse = { files: [], off: new Set(), key: '' }; $('tlAdd').onclick = () => $('fLapse').click(); $('fLapse').onchange = (e) => { for (const f of e.target.files) if (!lapse.files.some((g) => g.name === f.name && g.size === f.size)) lapse.files.push(f); e.target.value = ''; lapseUI(); };
+  const copies = () => { const k = inApp && A.groupKey(A.mine.find((w) => w.id === A.openId)), l = (inApp ? A.mine.filter((w) => w.id === A.openId || (k && A.groupKey(w) === k)) : []).map((w) => ({ id: w.id, name: w.id === A.openId ? 'This world' : w.source || w.name, when: w.modified, title: w.path, open: w.id === A.openId })); if (A.world && !l.some((c) => c.open)) l.push({ id: 'open', name: 'This world', when: A.world.info.lastPlayed, open: true }); return l.concat(lapse.files.map((f) => ({ id: 'f' + f.name + f.size, name: f.name, when: f.lastModified, file: f }))).sort((a, b) => (a.when || 0) - (b.when || 0)); };
+  function lapseUI() {
+    const l = copies(), on = l.filter((c) => !lapse.off.has(c.id)); $('tlList').replaceChildren(...l.map((c) => { const i = el('input', { type: 'checkbox', checked: !lapse.off.has(c.id), on: { change: () => { i.checked ? lapse.off.delete(c.id) : lapse.off.add(c.id); lapseUI(); } } }); return el('label', { className: 'pick', title: c.title || c.name }, i, el('span', { textContent: c.name }), el('small', { textContent: c.when ? new Date(c.when).toLocaleDateString() : '' })); })); const ok = A.dim && A.dim.kind === 'region'; $('tlGo').disabled = !ok || on.length < 2;
+    $('tlMsg').textContent = !ok ? 'Only worlds in region files can be used.' : l.length < 2 ? 'Needs at least two copies of this world from different times, such as backups.' : `Uses the view you have now, in ${A.view === 'map' ? 'the map' : '3D'}. Every copy is shown from there, oldest first.`;
+  }
+  async function openCopy(c) { if (c.open) return A.world; const w = scanWorlds(c.file ? await openZip(c.file) : A.diskEntries(await api('open/' + c.id))).worlds[0]; if (!w) throw new Error(`No world was found in ${c.name}.`); w.info = await readWorldInfo(w); return w; }
+  $('tlGo').onclick = () => {
+    const list = copies().filter((c) => !lapse.off.has(c.id)), here = A.dim, map = A.view === 'map', at = { x: M.x, z: M.z, s: M.s }, [, H0] = vid.size.split('x').map(Number), slice = S.slice;
+    makeVideo('Opening the copies', 'timelapse.mp4', async (j, v, w, h, fps) => {
+      const got = []; for (const c of list) { if (j.stop) return; const o = await openCopy(c).catch((e) => { console.warn(c.name, e.message); return null; }), d = o && o.dims.find((q) => q.label === here.label); if (d && d.kind === 'region') got.push({ d, i: o.info, t: o.info.ticks || 0, when: o.info.lastPlayed || c.when || 0 }); } got.sort((a, b) => a.t - b.t || a.when - b.when); const l = got.filter((c, i) => !i || !c.t || c.t !== got[i - 1].t); if (l.length < 2) throw new Error('These copies are all from the same moment, so there is nothing to show.');
+      const cv = el('canvas', { width: w, height: h }), g = cv.getContext('2d'), shot = () => el('canvas', { width: w, height: h }), secs = +$('tlSecs').value, n = Math.round(secs * fps), fade = Math.min(Math.round(fps * 0.5), Math.floor(n / 2)); let was = null; const first = l[0].t;
+      const caption = (c) => { const t = [c.when ? stampOf(c.when, false) : '', c.t ? `Day ${num(c.t / 24000)}` : ''].filter(Boolean).join('   '), s = h / 36; g.font = `600 ${s}px Inter, "Segoe UI", system-ui`; g.lineWidth = s / 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(13,15,18,.85)'; g.strokeText(t, s * 1.4, h - s * 1.4); g.fillStyle = '#fff'; g.fillText(t, s * 1.4, h - s * 1.4); g.fillStyle = '#10b981'; g.fillRect(0, h - s / 5, (w * (c.t - first || l.indexOf(c))) / (l[l.length - 1].t - first || l.length - 1), s / 5); };
+      try {
+        for (const [i, c] of l.entries()) { if (j.stop) return; j.t = 0; j.at(i / l.length, `Copy ${i + 1} of ${l.length}`); await A.swapDim(c.d, c.i); const pic = shot(), q = pic.getContext('2d'); if (map) await drawMapTo(q, w, h, at.x, at.z, at.s * (h / innerHeight), slice, j); else { S.slice = slice; await A.settled(() => j.stop); A.shoot(w, h); q.drawImage(gl, 0, 0); } if (j.stop) return; for (let f = 0; f < n + (i === l.length - 1 ? fps : 0) && !j.stop; f++) { if (was && f < fade) { g.globalAlpha = 1; g.drawImage(was, 0, 0); g.globalAlpha = (f + 1) / fade; g.drawImage(pic, 0, 0); g.globalAlpha = 1; } else g.drawImage(pic, 0, 0); caption(c); await v.add(cv); } was = pic; }
+      } finally { await A.swapBack(here); if (map) { Object.assign(M, at); A.mapMoved(); } }
+    });
+  };
+  /** Draws the open dimension from above onto any canvas: x, z in the middle, s pixels to a block. */
+  async function drawMapTo(g, w, h, x, z, s, slice, j) {
+    g.fillStyle = '#0d0f12'; g.fillRect(0, 0, w, h); const cell = 128, x0 = Math.floor((x - w / 2 / s) / cell), x1 = Math.floor((x + w / 2 / s) / cell), z0 = Math.floor((z - h / 2 / s) / cell), z1 = Math.floor((z + h / 2 / s) / cell); if ((x1 - x0 + 1) * (z1 - z0 + 1) > 6000) throw new Error('Zoom in a little first. This view covers too much of the world.'); await A.indexAll(x0 * cell, z0 * cell, (x1 + 1) * cell, (z1 + 1) * cell); const jobs = []; for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { let any = false; for (let i = 0; i < 64 && !any; i++) any = A.exists(a * 8 + (i & 7), b * 8 + (i >> 3)) === true; if (any) jobs.push([a, b]); }
+    let next = 0; const c = el('canvas', { width: cell, height: cell }), q = c.getContext('2d'), X = (v) => Math.round((v - x) * s + w / 2), Z = (v) => Math.round((v - z) * s + h / 2); g.imageSmoothingEnabled = s < 1; g.imageSmoothingQuality = 'high'; await Promise.all(Array.from({ length: workers.length * 2 }, async () => { while (next < jobs.length && !j.stop) { const [a, b] = jobs[next++], r = await call(ownerOf(a * 8, b * 8), { op: 'map', cx: a * 8, cz: b * 8, n: 8, sliceY: slice }).catch(() => null); if (!r) continue; q.putImageData(new ImageData(r.px, cell, cell), 0, 0); g.drawImage(c, X(a * cell), Z(b * cell), X((a + 1) * cell) - X(a * cell), Z((b + 1) * cell) - Z(b * cell)); } }));
+  }
+
+  // ---- the map as a website ----
+  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'map';
+  $('webGo').onclick = () => T.task('Drawing the map', async (j) => {
+    const here = A.dim, w = A.world, low = +$('webScale').value, list = ($('webAll').checked ? w.dims : [here]).filter((d) => /^(region|demo|flat|alpha)$/.test(d.kind)), zip = new ZipOut(), out = [], slice = S.slice, dirs = new Set(), webp = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The pictures could not be made.'))), 'image/webp', 0.9)); let done = 0, total = list.reduce((a, d) => a + (d.kind === 'region' ? d.regions.length : 4), 0), swapped = false;
+    try {
+      for (const d of list) {
+        if (d !== A.dim) { swapped = true; await A.swapDim(d, w.info); } const regs = A.tileRegions(), all = new Set(regs.map((r) => key(r.x, r.z))); if (!all.size) continue; await A.indexAll(-Infinity, -Infinity, Infinity, Infinity); let dir = slug(d.label); while (dirs.has(dir)) dir += '-2'; dirs.add(dir); const sy = d === here ? slice : d.nether ? 100 : 1e6, xs = regs.map((r) => r.x), zs = regs.map((r) => r.z), least = (l) => l.reduce((a, b) => Math.min(a, b)), most = (l) => l.reduce((a, b) => Math.max(a, b)), levels = [all]; let top = 0;
+        while ((levels[top].size > 1 && top < 7) || top < low) { const up = new Set(); for (const k of levels[top]) up.add(k.split(',').map((v) => Math.floor(v / 2)).join()); levels[++top] = up; } const tiles = {}; for (let l = low; l <= top; l++) tiles[l] = [];
+        const draw = async (l, x, z) => {
+          if (j.stop || !levels[l].has(key(x, z))) return null; const cv = el('canvas', { width: 512, height: 512 }), g = cv.getContext('2d'); let any = false;
+          if (!l) { await Promise.all(Array.from({ length: 16 }, async (_, i) => { const cx = x * 32 + (i & 3) * 8, cz = z * 32 + (i >> 2) * 8; let has = false; for (let q = 0; q < 64 && !has; q++) has = A.exists(cx + (q & 7), cz + (q >> 3)) === true; if (!has) return; const r = await call(ownerOf(cx, cz), { op: 'map', cx, cz, n: 8, sliceY: sy }).catch(() => null); if (r) { any = true; g.putImageData(new ImageData(r.px, 128, 128), (i & 3) * 128, (i >> 2) * 128); } })); j.at(++done / total, `Drawing the map, ${Math.floor((done / total) * 100)}%`); }
+          else { const kid = async (i) => { const c = await draw(l - 1, x * 2 + (i & 1), z * 2 + (i >> 1)); if (c) { any = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, (i & 1) * 256, (i >> 1) * 256, 256, 256); c.width = c.height = 0; } }; if (l < 3) await Promise.all([0, 1, 2, 3].map(kid)); else for (const i of [0, 1, 2, 3]) await kid(i); }
+          if (!any) return null; if (l >= low) { zip.add(`${dir}/${l}/${x}_${z}.webp`, new Uint8Array(await (await webp(cv)).arrayBuffer())); tiles[l].push(key(x, z)); } return cv;
+        };
+        for (const k of levels[top]) await draw(top, ...k.split(',').map(Number)); if (j.stop) return; if (!tiles[top].length) continue;
+        const marks = [], ps = A.places(); for (const p of ps) if (p.spawn) marks.push(['World spawn', p.name, ...p.pos.map(Math.floor), '#10b981']); else if ($('webPlayers').checked) marks.push(['Players', p.name, ...p.pos.map(Math.floor), '#f0b75c']); if ($('webMarks').checked) { for (const b of T.own()) if (b.dim === d.label) marks.push(['Bookmarks', b.name, ...b.pos, '#10b981']); for (const p of A.waypoints()) if (!p.auto && !p.owner) marks.push([p.home ? 'Warps' : 'Waypoints', p.name, p.pos[0], p.pos[1] ?? 0, p.pos[2], p.color || '#8fb8ff']); }
+        const b = await T.chunkBounds(); out.push({ name: d.label, dir, low, top, box: b[2] > b[0] ? [b[0], b[1], b[2], b[3]] : [least(xs) * 512, least(zs) * 512, most(xs) * 512 + 512, most(zs) * 512 + 512], tiles: Object.fromEntries(Object.entries(tiles).map(([l, v]) => [l, v.join(' ')])), marks });
+      }
+      if (!out.length) throw new Error('There is nothing to draw in this world.'); zip.add('index.html', new TextEncoder().encode(sitePage({ name: w.info.name || 'World', made: new Date().toLocaleDateString(undefined, { dateStyle: 'long' }), dims: out }))); const n = zip.at; T.save(zip.finish(), 'web-map.zip', 'application/zip'); toast(`Saved to your Downloads folder, ${size(n)}. Unzip it and open index.html, or put the folder on any web space to share it.`, true);
+    } finally { if (swapped) await A.swapBack(here); }
+  });
+
+  // ---- drawn on the map ----
+  function under(mx, toScreen) {
+    if (slime && seed() !== null && M.s >= 0.1) { const k = 512 * M.s, t = performance.now(), [ox, oy] = toScreen(0, 0); mx.imageSmoothingEnabled = false; let late = false; for (let b = Math.floor(-oy / k); b <= (innerHeight - oy) / k; b++) for (let a = Math.floor(-ox / k); a <= (innerWidth - ox) / k; a++) { if (performance.now() - t > 10 && !slimePics.has(seed() + '|' + key(a, b))) { late = true; continue; } mx.drawImage(slimePic(a, b), ox + a * k, oy + b * k, k, k); } if (late) setTimeout(A.redraw, 0); }
+    if (lagMap) { const k = Math.max(5, 16 * M.s); for (const c of heavy) { const [x, y] = toScreen(c.cx * 16 + 8, c.cz * 16 + 8); mx.fillStyle = `rgba(255,122,102,${0.2 + 0.4 * c.part})`; mx.fillRect(x - k / 2, y - k / 2, k, k); mx.strokeStyle = '#ff7a66'; mx.lineWidth = 1.5; mx.strokeRect(x - k / 2, y - k / 2, k, k); } }
+    if (film.shown && path()) { mx.strokeStyle = '#34d399'; mx.lineWidth = 2; mx.beginPath(); for (let i = 0; i <= 200; i++) { const p = path().at(i / 200), [x, y] = toScreen(p.x, p.z); i ? mx.lineTo(x, y) : mx.moveTo(x, y); } mx.stroke(); }
+  }
+
+  const X = {
+    filming: false, under, lagUI, readBook, planAt, planning, planUI, filmUI, startWalk, stopWalk, live, look, walk, film, plan, sheet: open, drawMapTo, get walking() { return walk.on; }, get planningNow() { return plan.on; }, get playing() { return !!film.play; }, stopPlay, walkStep, playStep, marks: planMarks, locked,
+    isSlime: (cx, cz) => (seed() === null ? null : !!slimes(cx >> 5, cz >> 5)[(cx & 31) + (cz & 31) * 32]), changed(keys) { for (const k of keys) walk.bodies.delete(k); },
+    toggle: { walk: () => (walk.on ? stopWalk() : startWalk()), film: () => filmUI(!film.shown) }, tab() { lagUI(); lapseUI(); backupUI(); },
+    /** Esc closes what is open, one thing at a time. */
+    escape() { if (film.play) stopPlay(); else if (walk.on) stopWalk(); else if (plan.on) planning(false); else if (film.shown) filmUI(false); else return false; return true; },
+    dim() { stopWalk(); stopPlay(); plan.on = false; if (plan.d && !dims().includes(plan.d)) plan.r = plan.at = plan.d = null; planUI(); filmUI(); $('slimeOn').disabled = seed() === null; lagUI(); liveUI(); if (!$('t-world').hidden) X.tab(); }, world() { film.at.clear(); lapse.files = []; lapse.off.clear(); plan.r = plan.at = plan.d = null; heavy = []; },
+  };
+  liveUI(); return X;
 }
 
 // ---------- keys the user can change ----------
 // [what, label, key, a second key that works as long as it has no other job]
 const ACTIONS = [
   ['forward', 'Forward', 'KeyW', 'ArrowUp'], ['back', 'Back', 'KeyS', 'ArrowDown'], ['left', 'Left', 'KeyA', 'ArrowLeft'], ['right', 'Right', 'KeyD', 'ArrowRight'], ['up', 'Up', 'KeyE', 'Space'], ['down', 'Down', 'KeyQ', 'KeyC'], ['fast', 'Faster', 'ShiftLeft'],
-  ['map', '3D or map', 'KeyM'], ['measure', 'Measure', 'KeyR'], ['bookmark', 'Bookmark this place', 'KeyB'], ['panel', 'Show or hide inspector', 'KeyI'], ['zoomin', 'Zoom in', 'Equal', 'NumpadAdd'], ['zoomout', 'Zoom out', 'Minus', 'NumpadSubtract'],
+  ['map', '3D or map', 'KeyM'], ['measure', 'Measure', 'KeyR'], ['bookmark', 'Bookmark this place', 'KeyB'], ['panel', 'Show or hide inspector', 'KeyI'], ['walk', 'Walk around', 'KeyG'], ['film', 'Make a video', 'KeyV'], ['zoomin', 'Zoom in', 'Equal', 'NumpadAdd'], ['zoomout', 'Zoom out', 'Minus', 'NumpadSubtract'],
 ];
 const MOVES = new Set(['forward', 'back', 'left', 'right', 'up', 'down', 'fast']);
 /** Keys the browser, Windows or the page itself needs. */
@@ -2990,7 +3562,7 @@ function startApp() {
       const ex = exists(cx, cz); if (!ex) { if (ex === undefined) left++; continue; } left++; if (!c) wait.push([cx, cz]);
       const w = ownerOf(cx, cz); if (w.busy >= 4) continue;
       if (!c) chunks.set(k, (c = { cx, cz })); c.busy = true; const g = gen, ep = epoch;
-      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
+      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) || c.redo ? -1 : g; c.redo = false; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
     }
     pending = left; plates = wait;
   }
@@ -3012,27 +3584,28 @@ function startApp() {
   // ---- controls ----
   const keys = new Set(), held = (a) => { for (const k of keys) if (P.K.action(k) === a) return 1; return 0; }; let last = performance.now(), drag = null;
   const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1) };
+  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1), walk: () => X.toggle.walk(), film: () => X.toggle.film() };
   addEventListener('keydown', (e) => {
-    if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); const a = P.K.action(k); if (!a) return;
+    if (!world || X.filming || document.querySelector('dialog[open]') || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : X.escape() || select(null); const a = P.K.action(k); if (!a) return;
     if (/^(Space|Enter)$/.test(k) && e.target.tagName === 'BUTTON') return; if (/^(Arrow|Home|End|Page)/.test(k) && e.target.type === 'range') return; if (MOVES.has(a)) { keys.add(KeyMap.of(k)); e.preventDefault(); return touch(); } if (e.repeat && !a.startsWith('zoom')) return; e.preventDefault(); DO[a]();
   });
   addEventListener('keyup', (e) => keys.delete(KeyMap.of(e.code))); addEventListener('blur', () => keys.clear());
   const gl = $('gl'), dpr = () => Math.min(2, devicePixelRatio || 1), ptrs = new Map();
   gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, b: e.button }; gl.classList.add('drag'); if (document.activeElement) document.activeElement.blur(); });
   gl.addEventListener('pointermove', (e) => {
-    cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
-    if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); fly((b - a) * 0.25); pan(dx / 2, dy / 2); }
-    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
+    if (X.walking && X.locked()) return; cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (!X.walking) { fly((b - a) * 0.25); pan(dx / 2, dy / 2); } }
+    else if (!X.walking && (drag.b === 2 || drag.b === 1)) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
     p[0] = e.clientX; p[1] = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); touch();
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
+  const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world && !X.walking) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world && !X.walking && !X.filming) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
   let going = [0, 0, 0]; // blocks a second along x, y and z
   function move(dt) {
+    if (X.walking && view === '3d') { going = [0, 0, 0]; return X.walkStep(dt, held); }
     if (!world || view === 'map') going = [0, 0, 0]; if (!world || (!keys.size && !going.some(Boolean))) return; const v = P.speed * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
     if (view === 'map') { if (f || r) { const k = (v * dt * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
     const want = flySpeed(cam.yaw, cam.pitch, f, r, u, v, P.camera); going = P.camera.glide ? glideTo(going, want, dt) : want; if (!going.some(Boolean)) return; cam.x += going[0] * dt; cam.y += going[1] * dt; cam.z += going[2] * dt; touch();
@@ -3047,11 +3620,11 @@ function startApp() {
     if (m <= 25) slow = 0; if (m > 25 && quality > floor) { if (!R.soft && ++slow < 4) return; ceil = quality; quality = Math.max(floor, quality * Math.max(0.5, Math.sqrt(16 / m))); calm = 0; } else if (m < 19 && quality < 1 && ++calm > 15) { quality = Math.min(1, ceil * 0.95, quality * 1.12); calm = 0; }
   }
   function frame(now) {
-    requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+    requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now; if (X.filming) return;
     if (due) { due = false; schedule(); }
     const cover = world && open && !smallScreen() ? $('panel').offsetWidth + 12 : 0; if (inset !== cover) { inset = still() || Math.abs(cover - inset) < 1 ? cover : inset + (cover - inset) * Math.min(1, dt * 18); touch(); mapMoved(); }
     if (view === 'map') { move(dt); return drawMap(); }
-    if (!dim) return; if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
+    if (!dim) return; if (X.playing) X.playStep(now); if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
     move(dt); const pose = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].join(); if (pose !== seen) { seen = pose; movedAt = now; cur.stale = true; }
     const moving = drag || now - movedAt < 250 || (R.soft && pending > 0), full = R.soft ? Math.min(1, dpr()) : dpr(), px = moving ? full * quality : full, w = Math.max(1, Math.round(vw() * px)), h = Math.max(1, Math.round(innerHeight * px)); if (gl.width !== w || gl.height !== h) { gl.width = w; gl.height = h; touch(); }
     if (plates.length && world && !still() && !R.soft) dirty = true; // the placeholders shimmer
@@ -3061,7 +3634,7 @@ function startApp() {
   const pixel = (x, y) => { const r = gl.getBoundingClientRect(); return [((x - r.left) / r.width) * gl.width, ((y - r.top) / r.height) * gl.height]; };
   /** With chunk borders on, the chunk under the cursor gets a box around it, as with F3 + G in the game. */
   const outline = () => { const p = S.grid && (cur.p || sel), c = p && R.chunks.get((p[0] >> 4) + ',' + (p[2] >> 4)); return c ? [c.cx, c.cz, c.y0, c.y1] : null; };
-  setInterval(() => { schedule(); hudBusy(); if (!cur.p && performance.now() - movedAt > 200) ask(); }, 120);
+  setInterval(() => { if (X.filming) return; schedule(); hudBusy(); if (!cur.p && performance.now() - movedAt > 200) ask(); }, 120);
   const COMP = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
 
   // ---- what the cursor points at: shown in the status pill and the inspector ----
@@ -3082,7 +3655,7 @@ function startApp() {
   }
   function inspectUI() {
     if (!open || $('t-inspect').hidden || !world) return; const p = point(), i = cur.info, from = cur.p ? 'Cursor' : sel ? 'Selection' : 'Camera', t = (((cam.yaw / (2 * Math.PI)) % 1) + 1) % 1; text('chFrom', from); $('chFrom').className = cur.p ? 'tag live' : 'tag';
-    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chSpent', T.spent(p[0] >> 4, p[2] >> 4) || '–'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
+    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chSpent', T.spent(p[0] >> 4, p[2] >> 4) || '–'); const sl = X.isSlime(p[0] >> 4, p[2] >> 4); text('chSlime', sl === null ? '–' : sl ? 'Yes' : 'No'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
     text('chCam', `${big(cam.x)} ${big(cam.y)} ${big(cam.z)}, ${COMP[Math.round(t * 8) % 8]}`);
   }
   const zoomBy = (d) => (view === 'map' ? zoomAt(d > 0 ? 1.5 : 1 / 1.5, midX(), innerHeight / 2) : fly(d * 14)); $('zin').onclick = () => zoomBy(1); $('zout').onclick = () => zoomBy(-1);
@@ -3092,14 +3665,14 @@ function startApp() {
   }
   let opening = '';
   // [keys the user can change] or a fixed text, and what it does
-  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
+  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['walk'], 'Walk around'], [['measure'], 'Measure or select an area'], [['film'], 'Make a video'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
   function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...(Array.isArray(k) ? k.map((q) => P.name(q)) : [k]).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
   $('helpEdit').onclick = () => { drawer(true); tabs('view'); $('keysTop').scrollIntoView({ block: 'start' }); };
   $('helpBtn').onclick = () => { helpUI($('help').hidden); }; $('helpClose').onclick = () => { helpUI(false); try { localStorage.setItem('mcwv-help', 'seen'); } catch (e) {} };
 
   // ---- inspector ----
   async function pickAt(x, y) {
-    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch(); if (T.ms.on) return T.click(h && h.block);
+    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch(); if (T.picking) return T.click(h && h.block);
     if (pic && (!h || pic[0] < h.t + 0.15)) { const [, p, w, hh] = pic; return select([p.x + p.n[0] * 0.05, p.y + p.n[1] * 0.05, p.z + p.n[2] * 0.05].map(Math.floor), { pic: p, size: p.full || [w, hh] }); } if (!h) return select(null);
     const [bx, by, bz] = h.block; const i = await call(ownerOf(bx >> 4, bz >> 4), { op: 'block', x: bx, y: by, z: bz }).catch(() => null); if (i) select([bx, by, bz], i);
   }
@@ -3136,7 +3709,7 @@ function startApp() {
       const w = ownerOf(cx, cz); if (w.busy >= 2) continue; if (dim.kind === 'region') { const r = regionIdx.get(t.x + ',' + t.z); if (!r.bits) { loadIndex(t.x + ',' + t.z, r); continue; } let any = 0; for (let a = 0; a < CELL; a++) for (let b = 0; b < CELL; b++) any |= r.bits[((cx + a) & 31) + ((cz + b) & 31) * 32]; if (!any) { t.st[j] = 2; mapLeft--; continue; } }
       t.st[j] = 1; const g = mapGen, ep = epoch;
       call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((m) => {
-        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
+        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) || (t.redo && t.redo[j]) ? 0 : 2; if (t.redo) t.redo[j] = false; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
         const X = (j & 3) * 128, Z = (j >> 2) * 128; t.c.putImageData(new ImageData(px, 128, 128), X, Z); t.m.clearRect(X / 8, Z / 8, 16, 16); t.m.drawImage(t.cv, X, Z, 128, 128, X / 8, Z / 8, 16, 16); mapDirty = true;
       }, () => { if (g === mapGen && ep === epoch) t.st[j] = 2; }).finally(() => { mapTodo = true; });
     }
@@ -3154,7 +3727,7 @@ function startApp() {
     const now = performance.now(); if (mapLeft && !still() && now - mapAt > 40) mapDirty = true; const d = dpr(), w = Math.round(vw() * d), h = Math.round(innerHeight * d); if (mc.width !== w || mc.height !== h) { mc.width = w; mc.height = h; mapDirty = true; } if (!mapDirty) return; mapDirty = false; mapAt = now;
     mx.setTransform(d, 0, 0, d, 0, 0); mx.fillStyle = '#0d0f12'; mx.fillRect(0, 0, vw(), innerHeight); mx.imageSmoothingEnabled = M.s < 1; const sz = 512 * M.s;
     for (const t of tiles.values()) { const [x, y] = toScreen(t.x * 512, t.z * 512); if (x > vw() || y > innerHeight || x + sz < 0 || y + sz < 0) continue; mapSkeleton(t, x, y); const i = M.s < 0.2 || !t.cv ? t.mini : t.cv; if (i) { const a = Math.round(x * d) / d, b = Math.round(y * d) / d; mx.drawImage(i, a, b, Math.round((x + sz) * d) / d - a, Math.round((y + sz) * d) / d - b); } }
-    T.under(mx, toScreen);
+    T.under(mx, toScreen); X.under(mx, toScreen);
     const lines = (step, style) => { const k = step * M.s; if (k < 7) return; mx.strokeStyle = style; mx.lineWidth = 1; mx.beginPath(); const [ox, oy] = toScreen(0, 0); for (let x = ((ox % k) + k) % k; x < vw(); x += k) { mx.moveTo(Math.round(x) + 0.5, 0); mx.lineTo(Math.round(x) + 0.5, innerHeight); } for (let y = ((oy % k) + k) % k; y < innerHeight; y += k) { mx.moveTo(0, Math.round(y) + 0.5); mx.lineTo(vw(), Math.round(y) + 0.5); } mx.stroke(); };
     if (S.grid) { lines(16, 'rgba(13,15,18,.4)'); lines(512, 'rgba(16,185,129,.75)'); }
     if (cur.p && 16 * M.s >= 7) { const k = 16 * M.s, [a, b] = toScreen((cur.p[0] >> 4) * 16, (cur.p[2] >> 4) * 16); mx.strokeStyle = '#10b981'; mx.lineWidth = 1.5; mx.strokeRect(a, b, k, k); }
@@ -3175,15 +3748,16 @@ function startApp() {
     const p = mp.get(e.pointerId); if (!p) { const [x, z] = mapSpot(e); if (cur.p && cur.p[0] === x && cur.p[2] === z) return; mapDirty = true; return setCursor([x, null, z]); }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (mp.size === 2) { const o = [...mp.entries()].find(([i]) => i !== e.pointerId)[1]; zoomAt(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(1, Math.hypot(p[0] - o[0], p[1] - o[1])), o[0], o[1]); } else { M.x -= dx / M.s; M.z -= dy / M.s; } p[0] = e.clientX; p[1] = e.clientY; mdrag.moved += Math.abs(dx) + Math.abs(dy); mapMoved();
   });
-  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); if (T.ms.on) return T.click(i && [x, i.y, z]); i ? select([x, i.y, z], i) : select(null); };
+  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); if (T.picking) return T.click(i && [x, i.y, z]); i ? select([x, i.y, z], i) : select(null); };
   mc.addEventListener('pointerup', mup); mc.addEventListener('pointercancel', mup); mc.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); setCursor([mapSpot(e)[0], null, mapSpot(e)[1]]); }, { passive: false });
-  function setView(v) { $('marks').hidden = v !== '3d'; view = v; cur.p = cur.at = cur.info = null; helpUI(); $('v3d').setAttribute('aria-pressed', v === '3d'); $('vmap').setAttribute('aria-pressed', v === 'map'); gl.hidden = v !== '3d'; mc.hidden = v !== 'map'; if (v === 'map') { M.x = cam.x; M.z = cam.z; mapMoved(); } if (sel) select(sel, selInfo, true); touch(); pill(); hudBusy(); schedule(); ask(); }
+  function setView(v) { if (v === 'map') { X.stopWalk(); X.stopPlay(); } $('marks').hidden = v !== '3d'; view = v; cur.p = cur.at = cur.info = null; helpUI(); $('v3d').setAttribute('aria-pressed', v === '3d'); $('vmap').setAttribute('aria-pressed', v === 'map'); gl.hidden = v !== '3d'; mc.hidden = v !== 'map'; if (v === 'map') { M.x = cam.x; M.z = cam.z; mapMoved(); } if (sel) select(sel, selInfo, true); touch(); pill(); hudBusy(); schedule(); ask(); }
 
   // ---- navigation ----
   const dimMatches = (d, dim_ = dim) => { if (d === undefined || d === null) return dim_.label === 'Overworld'; const m = { 0: 'Overworld', '-1': 'Nether', 1: 'The End', 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'The End' }[d]; return m ? m === dim_.label : String(d) === dim_.label; };
   function places() { if (!world || !dim) return []; const o = [], i = world.info; if (i.spawn && dim.label === 'Overworld') o.push({ name: 'World spawn', pos: i.spawn, spawn: true }); for (const p of i.players || []) if (dimMatches(p.dim)) o.push(p); return o; }
   function lookFrom(x, y, z, back = 34) { cam.pitch = 0.62; cam.x = x + 0.5 + Math.sin(cam.yaw) * back; cam.z = z + 0.5 - Math.cos(cam.yaw) * back; cam.y = y + back * 0.72; touch(); schedule(); }
   async function flyTo(x, y, z, expose) { // expose: cut away right above this block
+    X.stopWalk(); X.stopPlay();
     const top = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x: Math.floor(x), z: Math.floor(z), sliceY: dim.nether ? S.slice : 1e6 }).catch(() => null);
     if (y === null || y === undefined) y = top ? top.y : 70; ground = top ? Math.min(top.y, y + 40) : y;
     if (top && y < top.y - (expose ? 0 : 3)) { setSlice(Math.floor(y) + (expose ? 1 : 3)); lookFrom(x, y, z, 14); } else { if (S.slice < y) setSlice(1e6); lookFrom(x, y, z); } M.x = x; M.z = z; mapMoved();
@@ -3292,14 +3866,15 @@ function startApp() {
     }
     box.replaceChildren(c);
   }
+  const noSurvey = () => ({ boxes: [], mobs: [], starts: [], portals: [], heat: [], texts: [], load: [] });
   /** Reads every chunk of every dimension once, whenever the workers have no terrain to load: pictures, items, mobs, structures, portals and time spent. */
   async function surveyWorld(w, everything) {
     if (w.scan && !(everything && w.scan.left)) return; const run = ++scanRun, jobs = [], size = (l) => l.reduce((a, r) => a + r.e.size, 0), cell = (r) => (q) => q.x >> 5 === r.x && q.z >> 5 === r.z, region = (d, l, mcc, ents) => l.map((r) => ({ d, r, ents, mcc: (mcc || []).filter(cell(r)) }));
-    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; d.survey = { boxes: [], mobs: [], starts: [], portals: [], heat: [] }; if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc, true)); }
+    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; d.survey = noSurvey(); if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc, true)); }
     if (first && (w.features || []).length) for (const d of w.dims) { const own = w.features.filter((e) => e.path === [w.root, d.key, 'data', e.path.split('/').pop()].filter(Boolean).join('/')); if (own.length) d.survey.starts.push(...(await oldStructures(own))); }
     const go = everything || terrain < 1.5e9; if (go) for (const d of w.dims) if (d.kind === 'region') jobs.push(...region(d, d.regions, d.mcc)); else if (d.kind === 'alpha') for (let i = 0; i < d.alpha.length; i += 64) jobs.push({ d, alpha: d.alpha.slice(i, i + 64) });
     const sc = (w.scan = { on: jobs.length > 0, done: 0, total: jobs.length, bad: first ? 0 : w.scan.bad, left: go ? 0 : terrain }); let next = 0, shown = 0, pics = 0; const live = () => run === scanRun && w === world, add = (to, l) => { for (const x of l) to.push(x); };
-    const refresh = (end) => { if (pics !== (pics = w.dims.reduce((a, d) => a + (d.hung || []).length, 0)) || end) { w.placed = null; mapDirty = true; touch(); } picsUI(); T.surveyed(end); }, one = async (wk, j, m) => { while (live() && ((view === 'map' ? mapLeft : pending) || T.busy)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'survey', ...m }).catch(() => null); if (!live()) return; if (!r) { sc.bad++; return; } sc.bad += r.bad; add(j.d.hung, r.pics); for (const k of ['boxes', 'mobs', 'starts', 'portals', 'heat']) add(j.d.survey[k], r[k]); if (r.portals.length) j.d.survey.gates = null; };
+    const refresh = (end) => { if (pics !== (pics = w.dims.reduce((a, d) => a + (d.hung || []).length, 0)) || end) { w.placed = null; mapDirty = true; touch(); } picsUI(); T.surveyed(end); }, one = async (wk, j, m) => { while (live() && ((view === 'map' ? mapLeft : pending) || T.busy)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'survey', ...m }).catch(() => null); if (!live()) return; if (!r) { sc.bad++; return; } sc.bad += r.bad; add(j.d.hung, r.pics); for (const k of ['boxes', 'mobs', 'starts', 'portals', 'heat', 'texts', 'load']) add(j.d.survey[k], r[k]); if (r.portals.length) j.d.survey.gates = null; };
     refresh(true); await Promise.all(workers.map(async (wk) => { while (live() && next < jobs.length) { const j = jobs[next++]; if (j.alpha) await one(wk, j, { alpha: j.alpha }); else for (let k = 0; k < 1024 && live(); k += 32) await one(wk, j, { r: j.r, mcc: j.mcc, ents: j.ents, from: k, to: k + 32 }); if (!live()) return; sc.done++; if (performance.now() - shown > 700) { shown = performance.now(); refresh(); } } }));
     if (live()) { sc.on = false; refresh(true); } else if (sc.on) w.scan = null; // another world was opened part-way: start over next time
   }
@@ -3357,9 +3932,28 @@ function startApp() {
     $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p, body) => api(p, body), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
     refresh: () => { if ($('stats').open && shows === 'inv' && openPlayer.now) openPlayer(openPlayer.now, 'inv'); T.findUI(true); }, drawing: () => (view === 'map' ? mapLeft : pending) > 0, redraw: () => { mapDirty = true; }, surveyAll: () => surveyWorld(world, true), setBase: (b, n) => { base = b; if (n !== undefined) note = n; }, layer: (l) => (l < PATTERNS.length ? { size: 16, px: R.proc[l] } : { size: look.size, px: look.list[l - PATTERNS.length] }),
     indexAll: async (x0, z0, x1, z1) => { if (dim.kind === 'region') await Promise.all([...regionIdx].filter(([, r]) => !r.bits && r.x * 512 <= x1 && r.x * 512 + 511 >= x0 && r.z * 512 <= z1 && r.z * 512 + 511 >= z0).map(([k, r]) => loadIndex(k, r))); },
-    get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; },
+    get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; }, get open() { return open; }, openedAt: 0,
+    tab: (t) => tabs(t), noSurvey, waypoints: () => waypoints(), places: () => places(), swapDim, swapBack, freshen, filmed: () => { mapMoved(); schedule(); touch(); }, tileRegions: () => (dim.kind === 'region' ? [...regionIdx.values()] : bounds.regs), setCaves: (on) => { if (S.caves !== on) { S.caves = on; autoCaves = false; $('caves').checked = on; remesh(); } },
+    surveyed: () => { world.placed = null; mapDirty = true; touch(); picsUI(); T.surveyed(true); }, infoChanged(more) { applyNames(); if (more) { dimsUI(world); for (const b of $('dims').children) if (!b.rest) b.setAttribute('aria-pressed', b.dim === dim); } info(); peopleUI(); wpUI(); T.findUI(true); mapDirty = true; touch(); lookUp(); },
+    /** The block in the middle of the picture. */
+    middle: () => { const h = drawn && R.pick(gl.width * (0.5 - inset / vw() / 2), gl.height / 2); return h && h.block; },
+    /** Regions on screen, as x0, z0, x1, z1. */
+    seen: () => { const [x, z, a, b] = view === 'map' ? [M.x, M.z, vw() / M.s / 2 + 64, innerHeight / M.s / 2 + 64] : [cam.x, cam.z, S.dist * 16 + 32, S.dist * 16 + 32]; return [x - a, z - b, x + a, z + b].map((v) => Math.floor(v / 512)); },
+    /** Waits until everything around the camera is there. */
+    settled: async (stop) => { const t = performance.now(); while (!stop()) { due = false; schedule(); if (!pending && ![...chunks.values()].some((c) => c.busy) && !(T.loading && performance.now() - t < 15000)) return; await new Promise((r) => setTimeout(r, 3)); } },
+    /** One finished picture of the 3D view at any size. Read it from the canvas at once. */
+    shoot: (w, h) => { if (gl.width !== w) gl.width = w; if (gl.height !== h) gl.height = h; R.setCamera(cam, w / h, Math.max(400, S.dist * 24 + Math.abs(cam.y - 60) * 1.5)); R.render(env(), null, { list: [], y: ground, t: 0 }, null); },
   };
-  let openId = null, mine = [], packs = []; const T = startTools(A);
+  /** Shows another dimension, or the same one of another copy, without touching the panels. */
+  async function swapDim(d, i) { if (i) d.modIds = i.modIds; readDim(d); await all({ op: 'open', dim: forWorkers(d) }); }
+  async function swapBack(d) { await swapDim(d); syncUI(); mapMoved(); schedule(); touch(); }
+  /** The game saved these chunks, or made new region files: read them again and redraw what shows them. */
+  async function freshen({ add, heads, land, ents }) {
+    for (const r of add) if (!r.ents && !r.mcc) regionIdx.set(r.x + ',' + r.z, { x: r.x, z: r.z }); for (const h of heads) { const r = !h.ents && regionIdx.get(h.k); if (!r) continue; r.bits = new Uint8Array(1024); for (let i = 0; i < 1024; i++) r.bits[i] = h.h[i * 4 + 3] && (h.h[i * 4] | h.h[i * 4 + 1] | h.h[i * 4 + 2]) ? 1 : 0; const t = tiles.get(h.k); if (t) t.has = null; }
+    const keys = land.concat(ents).map((c) => c.join()); await all({ op: 'fresh', add, heads, chunks: keys }); X.changed(keys); const near = new Set(keys); for (const [x, z] of land) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.add(x + a + ',' + (z + b));
+    for (const k of near) { const c = chunks.get(k); if (c) { if (c.busy) c.redo = true; else c.gen = -1; } const [x, z] = k.split(',').map(Number), t = tiles.get((x >> 5) + ',' + (z >> 5)); if (!t) continue; const j = ((z & 31) >> 3) * 4 + ((x & 31) >> 3); if (t.st[j] === 1) (t.redo ||= [])[j] = true; else t.st[j] = 0; } cur.key = ''; due = mapTodo = mapDirty = true; touch();
+  }
+  let openId = null, mine = [], packs = []; let X = null; const T = startTools(A);
 
   // ---- opening worlds ----
   const status = (m, err) => { $('startMsg').textContent = m; $('startMsg').className = err ? 'err' : m.endsWith('…') ? 'on' : ''; if (!world) return; opening = !err && m.endsWith('…') ? m : ''; hudBusy(); if (m && !opening && $('start').hidden) toast(m, !err); };
@@ -3416,7 +4010,7 @@ function startApp() {
     } catch (e) { console.error(e); if (!world) showStart(); status(e.message || String(e), true); }
   }
   async function openWorld(w, id = null) {
-    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; T.world(); looked.clear(); mineUI(); T.textures(w, id); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
+    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; A.openedAt = Date.now(); T.world(); looked.clear(); mineUI(); T.textures(w, id); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
     $('start').hidden = true; for (const i of ['bar', 'panel', 'pill']) $(i).hidden = false; if (smallScreen()) drawer(false); let seen = smallScreen(); try { seen ||= localStorage.getItem('mcwv-help') === 'seen'; } catch (e) {} helpUI(!seen);
     const i = w.info; $('wname').textContent = i.name; $('wsub').textContent = [i.version && (/^\d/.test(i.version) ? 'Java ' + i.version : i.version), i.mode].filter(Boolean).join(', ') || w.dims[0].format;
     $('wicon').hidden = true; if (w.icon) readEntry(w.icon).then((b) => { $('wicon').src = URL.createObjectURL(new Blob([b], { type: 'image/png' })); $('wicon').hidden = false; }).catch(() => {});
@@ -3428,14 +4022,18 @@ function startApp() {
     $('dims').replaceChildren(...(usual ? three.map(([l, t, ic]) => btn(t, ic, w.dims.find((d) => d.label === l))) : rest.length ? [] : w.dims.map((d) => btn(d.label, 'overworld', d))));
     if (rest.length) { const m = el('select', { ariaLabel: 'Other dimensions' }, el('option', { value: '', textContent: usual ? `${rest.length} more` : 'Dimension', disabled: true, hidden: true }), ...rest.map((d, i) => el('option', { value: i, textContent: d.label }))); m.rest = rest; m.onchange = () => { m.blur(); openDim(rest[m.value]); }; $('dims').append(m); }
   }
-  /** last: the view to go back to, instead of the usual starting point. */
-  async function openDim(d, last) {
-    epoch++; gen++; dim = d; R.clear(); chunks.clear(); tiles = new Map(); mapGen++; meshErrors = 0; pending = 0; select(null); if (!d.noSky) ground = 64; touch(); $('found').replaceChildren();
-    if (world) d.modIds = world.info.modIds; if (d.kind !== 'region' && d.kind !== 'alpha') d.regions = [];
+  /** What the page itself has to know about a dimension. */
+  function readDim(d) {
+    epoch++; gen++; dim = d; R.clear(); chunks.clear(); tiles = new Map(); mapGen++; meshErrors = 0; pending = 0; plates = []; if (d.kind !== 'region' && d.kind !== 'alpha') d.regions = [];
     regionIdx = new Map((d.regions || []).map((r) => [r.x + ',' + r.z, { x: r.x, z: r.z }])); alphaSet = d.kind === 'alpha' ? new Set(d.alpha.map((r) => r.x + ',' + r.z)) : null;
     const rs = new Map(), add = (cx, cz) => rs.set((cx >> 5) + ',' + (cz >> 5), { x: cx >> 5, z: cz >> 5 }); if (d.kind === 'alpha') d.alpha.forEach((r) => add(r.x, r.z)); else if (d.kind === 'flat') for (let x = 0; x * 512 < d.w; x++) for (let z = 0; z * 512 < d.l; z++) add(x * 32, z * 32); else if (d.kind === 'demo') for (const x of [-9, 9]) for (const z of [-9, 9]) add(x, z); bounds = { regs: [...rs.values()] };
-    for (const b of $('dims').children) if (b.rest) { const i = b.rest.indexOf(d); b.value = i < 0 ? '' : i; b.className = i < 0 ? '' : 'on'; } else b.setAttribute('aria-pressed', b.dim === d); plates = []; cur.p = cur.info = null; cur.key = '';
-    S.slice = d.nether ? 100 : 1e6; const ep = epoch; await all({ op: 'open', dim: { kind: d.kind, regions: d.regions, mcc: d.mcc, alpha: d.alpha, entities: d.entities, entMcc: d.entMcc, pics: d.pics, noSky: d.noSky, nether: d.nether, end: d.end, w: d.w, h: d.h, l: d.l, blocks: d.blocks, data: d.data, indev: d.indev, modIds: d.modIds } }); if (ep !== epoch) return;
+  }
+  const forWorkers = (d) => ({ kind: d.kind, regions: d.regions, mcc: d.mcc, alpha: d.alpha, entities: d.entities, entMcc: d.entMcc, pics: d.pics, noSky: d.noSky, nether: d.nether, end: d.end, w: d.w, h: d.h, l: d.l, blocks: d.blocks, data: d.data, indev: d.indev, modIds: d.modIds });
+  /** last: the view to go back to, instead of the usual starting point. */
+  async function openDim(d, last) {
+    X.stopWalk(); X.stopPlay(); if (world) d.modIds = world.info.modIds; readDim(d); select(null); if (!d.noSky) ground = 64; touch(); $('found').replaceChildren();
+    for (const b of $('dims').children) if (b.rest) { const i = b.rest.indexOf(d); b.value = i < 0 ? '' : i; b.className = i < 0 ? '' : 'on'; } else b.setAttribute('aria-pressed', b.dim === d); cur.p = cur.info = null; cur.key = '';
+    S.slice = d.nether ? 100 : 1e6; const ep = epoch; await all({ op: 'open', dim: forWorkers(d) }); if (ep !== epoch) return;
     if (!world) return schedule(); syncUI(); info(); peopleUI(); wpUI(); T.dim(); if (!looking) whoUI(); lookUp();
     const ps = places(), p = ps.find((x) => !x.spawn) || ps[0], want = p ? p.pos : [8, 0, 8], [x, z] = last ? [0, 0] : await nearestChunk(Math.floor(want[0]), Math.floor(want[2])); if (ep !== epoch) return;
     if (last) { T.settle(last); const t = await call(ownerOf(cam.x >> 4, cam.z >> 4), { op: 'column', x: Math.floor(cam.x), z: Math.floor(cam.z), sliceY: S.slice }).catch(() => null); if (ep === epoch) { if (t) ground = t.y; pill(); ask(); } return; }
@@ -3536,10 +4134,10 @@ function startApp() {
     status('Listing files…'); const out = [], walk = async (n, pre) => { if (n.isFile) { const f = await new Promise((a, b) => n.file(a, b)).catch(() => null); if (f) out.push({ path: pre + n.name, size: f.size, file: f }); } else { const r = n.createReader(); for (;;) { const b = await new Promise((x, y) => r.readEntries(x, y)); if (!b.length) break; await Promise.all(b.map((c) => walk(c, pre + n.name + '/'))); } } }; for (const i of items) await walk(i, ''); openEntries(out);
   });
 
-  A.store = T.store; A.keysChanged = () => helpUI(); const P = startSettings(A);
+  A.store = T.store; A.keysChanged = () => { helpUI(); if (X) X.filmUI(); }; const P = startSettings(A); A.T = T; A.P = P; X = A.X = startMore(A);
   syncUI(); select(null); requestAnimationFrame(frame);
   idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false).then(() => T.textures(world, openId)); } }).catch(() => {});
-  window.__viewer = { T, A, P, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
+  window.__viewer = { T, A, P, X, chunks, tiles: () => tiles, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
 }
 
 if (typeof document !== 'undefined') startApp();

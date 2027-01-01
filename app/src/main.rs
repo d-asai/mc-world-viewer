@@ -1,6 +1,7 @@
 //! MC World Viewer as a Windows app: a window showing the bundled page, plus the few things a page cannot do itself
 //! (find worlds, read them from disk, ask Mojang for names and GitHub for a newer version, start Blender). Nothing listens on the network and world files are never written.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod backup;
 mod blender;
 mod net;
 mod players;
@@ -69,6 +70,8 @@ struct State {
     models: usize,
     /// The update the user was shown.
     update: Option<update::Release>,
+    /// Where backups go, kept in settings.json.
+    backups: Option<PathBuf>,
 }
 
 struct App {
@@ -76,6 +79,7 @@ struct App {
     window: isize,
     state: Mutex<State>,
     search: search::Progress,
+    backup: backup::Progress,
     /// Closes the window.
     close: Mutex<EventLoopProxy<()>>,
 }
@@ -95,13 +99,13 @@ impl App {
         let saved: Value = fs::read(data.join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let texts = |k: &str| saved[k].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(String::from)).collect::<Vec<_>>();
         let paths = |k: &str| texts(k).into_iter().map(PathBuf::from).collect();
-        let state = State { folders: paths("folders"), found: paths("found"), hidden: texts("hidden").into_iter().collect(), ..Default::default() };
-        App { data, window, state: Mutex::new(state), search: Default::default(), close: Mutex::new(close) }
+        let state = State { folders: paths("folders"), found: paths("found"), hidden: texts("hidden").into_iter().collect(), backups: saved["backups"].as_str().map(PathBuf::from), ..Default::default() };
+        App { data, window, state: Mutex::new(state), search: Default::default(), backup: Default::default(), close: Mutex::new(close) }
     }
 
     fn save(&self, s: &State) {
         let texts = |l: &[PathBuf]| l.iter().map(|f| f.to_string_lossy().into_owned()).collect::<Vec<_>>();
-        let v = json!({ "folders": texts(&s.folders), "found": texts(&s.found), "hidden": s.hidden });
+        let v = json!({ "folders": texts(&s.folders), "found": texts(&s.found), "hidden": s.hidden, "backups": s.backups.as_ref().map(|d| d.to_string_lossy()) });
         let _ = fs::write(self.data.join("settings.json"), v.to_string());
     }
 
@@ -248,6 +252,87 @@ impl App {
         done.map_or_else(|e| fail(500, &format!("Blender could not be started: {e}")), |()| ok(json!({})))
     }
 
+    /// What the page needs to notice that the game saved: whether the game has the world open, then for every file asked for when it was written and its first 8 KB, which say where each chunk is and when it was saved.
+    fn changes(&self, rest: &str, body: &[u8]) -> Reply {
+        let (key, id) = rest.split_once('/').unwrap_or((rest, ""));
+        let (dir, files): (_, Vec<Option<PathBuf>>) = {
+            let s = self.state.lock().unwrap();
+            let Some(m) = s.open.get(key) else { return fail(404, "Unknown world") };
+            (s.worlds.get(id).map(|w| w.dir.clone()), String::from_utf8_lossy(body).lines().take(600).map(|f| m.get(f).cloned()).collect())
+        };
+        let mut out = vec![u8::from(dir.is_some_and(|d| backup::in_use(&d)))];
+        for f in files {
+            let (at, mut head) = (out.len(), vec![0; 8192]);
+            let when = f.and_then(|p| fs::File::open(p).ok()).map_or(0, |mut f| {
+                let mut n = 0;
+                while let Ok(k) = f.read(&mut head[n..]) {
+                    n += k;
+                    if k == 0 {
+                        break;
+                    }
+                }
+                f.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64)
+            });
+            out.resize(at + 8 + 8192, 0);
+            out[at..at + 8].copy_from_slice(&when.to_le_bytes());
+            out[at + 8..].copy_from_slice(&head);
+        }
+        reply(200, "application/octet-stream", out)
+    }
+
+    /// Lists the files of an open world once more, under the number it already has.
+    fn again(&self, rest: &str) -> Reply {
+        let (key, id) = rest.split_once('/').unwrap_or((rest, ""));
+        let Some(w) = self.state.lock().unwrap().worlds.get(id).cloned() else { return fail(404, "That world is no longer there") };
+        let files = worlds::files(&w);
+        let entries: Vec<Value> = files.iter().map(|f| json!([f.rel, f.size])).collect();
+        let mut s = self.state.lock().unwrap();
+        let Some(m) = s.open.get_mut(key) else { return fail(404, "Unknown world") };
+        m.extend(files.into_iter().map(|f| (f.rel, f.path)));
+        ok(json!({ "key": key, "entries": entries }))
+    }
+
+    /// Asks for the folder that backups go to, and remembers it.
+    fn choose_backups(&self) -> Option<PathBuf> {
+        let dir = rfd::FileDialog::new().set_title("Choose a folder for backups").set_parent(&Parent(self.window)).pick_folder()?;
+        let mut s = self.state.lock().unwrap();
+        s.backups = Some(dir.clone());
+        self.save(&s);
+        Some(dir)
+    }
+
+    fn backup(&self, rest: &str) -> Reply {
+        let p = &self.backup;
+        let mut parts = rest.splitn(3, '/');
+        match (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or("")) {
+            ("make", id, stamp) => {
+                let (w, known) = {
+                    let s = self.state.lock().unwrap();
+                    (s.worlds.get(id).map(|w| w.dir.clone()), s.backups.clone().filter(|d| d.is_dir()))
+                };
+                let Some(w) = w else { return fail(404, "That world is no longer there") };
+                let Some(to) = known.or_else(|| self.choose_backups()) else { return ok(json!({ "cancelled": true })) };
+                if p.on.swap(true, Relaxed) {
+                    return fail(409, "A backup is already running");
+                }
+                p.stop.store(false, Relaxed);
+                let (used, r) = (backup::in_use(&w), backup::make(&w, &to, &percent_decode_str(stamp).decode_utf8_lossy(), p));
+                p.on.store(false, Relaxed);
+                match r {
+                    Ok(d) => ok(json!({ "path": d.path.to_string_lossy(), "size": d.size, "files": d.files, "missed": d.missed, "used": used || backup::in_use(&w) })),
+                    Err(_) if p.stop.load(Relaxed) => ok(json!({ "cancelled": true })),
+                    Err(e) => fail(500, &format!("The backup could not be made: {e}")),
+                }
+            }
+            ("stop", ..) => {
+                p.stop.store(true, Relaxed);
+                ok(json!({}))
+            }
+            ("choose", ..) => ok(json!({ "folder": self.choose_backups().map(|d| d.to_string_lossy().into_owned()) })),
+            _ => ok(json!({ "folder": self.state.lock().unwrap().backups.as_ref().map(|d| d.to_string_lossy()), "done": p.done.load(Relaxed), "total": p.total.load(Relaxed) })),
+        }
+    }
+
     fn look_for_update(&self) -> Reply {
         match update::look() {
             Ok(r) => {
@@ -281,6 +366,9 @@ impl App {
             "blender" => self.blender(rest, body),
             "update" if rest == "install" => self.update(),
             "update" => self.look_for_update(),
+            "changes" => self.changes(rest, body),
+            "again" => self.again(rest),
+            "backup" => self.backup(rest),
             "hide" => self.hide(rest, true),
             "show" => self.hide(rest, false),
             "file" => self.file(rest, query),
@@ -324,7 +412,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let _view = WebViewBuilder::new_with_web_context(&mut context)
         .with_asynchronous_custom_protocol("mcwv".into(), move |_, req, out| {
             let path = req.uri().path().to_string();
-            if ["/api/pick", "/api/player/", "/api/update"].iter().any(|p| path.starts_with(p)) {
+            if ["/api/pick", "/api/player/", "/api/update", "/api/backup/make", "/api/backup/choose"].iter().any(|p| path.starts_with(p)) {
                 let app = app.clone();
                 thread::spawn(move || out.respond(app.answer(&path, "", &[])));
             } else {

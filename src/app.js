@@ -58,7 +58,7 @@ function startApp() {
       const ex = exists(cx, cz); if (!ex) { if (ex === undefined) left++; continue; } left++; if (!c) wait.push([cx, cz]);
       const w = ownerOf(cx, cz); if (w.busy >= 4) continue;
       if (!c) chunks.set(k, (c = { cx, cz })); c.busy = true; const g = gen, ep = epoch;
-      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) ? -1 : g; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
+      call(w, { op: 'mesh', cx, cz, opts: { sliceY: S.slice, caves: S.caves } }).then((m) => { if (ep !== epoch || chunks.get(k) !== c) return; c.busy = false; c.err = null; c.gen = again(m) || c.redo ? -1 : g; c.redo = false; c.want = m && m.want; R.put(k, cx, cz, m); cur.stale = true; touch(); }, (e) => { if (ep !== epoch) return; c.busy = false; c.gen = g; c.err = e.message; meshErrors++; console.warn('chunk', cx, cz, e.message); }).finally(() => { due = true; }); // the next frame hands out more work, once
     }
     pending = left; plates = wait;
   }
@@ -80,27 +80,28 @@ function startApp() {
   // ---- controls ----
   const keys = new Set(), held = (a) => { for (const k of keys) if (P.K.action(k) === a) return 1; return 0; }; let last = performance.now(), drag = null;
   const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1) };
+  const DO = { map: () => setView(view === '3d' ? 'map' : '3d'), panel: () => drawer(!open), measure: () => T.measure(!T.ms.on), bookmark: () => { drawer(true); tabs('places'); setTimeout(() => $('bmIn').focus()); }, zoomin: () => zoomBy(1), zoomout: () => zoomBy(-1), walk: () => X.toggle.walk(), film: () => X.toggle.film() };
   addEventListener('keydown', (e) => {
-    if (!world || $('stats').open || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : select(null); const a = P.K.action(k); if (!a) return;
+    if (!world || X.filming || document.querySelector('dialog[open]') || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; if (k === 'Escape') return !$('worldMenu').hidden ? worldMenu(false) : T.ms.on ? T.measure(false) : X.escape() || select(null); const a = P.K.action(k); if (!a) return;
     if (/^(Space|Enter)$/.test(k) && e.target.tagName === 'BUTTON') return; if (/^(Arrow|Home|End|Page)/.test(k) && e.target.type === 'range') return; if (MOVES.has(a)) { keys.add(KeyMap.of(k)); e.preventDefault(); return touch(); } if (e.repeat && !a.startsWith('zoom')) return; e.preventDefault(); DO[a]();
   });
   addEventListener('keyup', (e) => keys.delete(KeyMap.of(e.code))); addEventListener('blur', () => keys.clear());
   const gl = $('gl'), dpr = () => Math.min(2, devicePixelRatio || 1), ptrs = new Map();
   gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, moved: 0, b: e.button }; gl.classList.add('drag'); if (document.activeElement) document.activeElement.blur(); });
   gl.addEventListener('pointermove', (e) => {
-    cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
-    if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); fly((b - a) * 0.25); pan(dx / 2, dy / 2); }
-    else if (drag.b === 2 || drag.b === 1) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
+    if (X.walking && X.locked()) return; cur.at = [e.clientX, e.clientY]; cur.stale = true; const p = ptrs.get(e.pointerId); if (!p || !drag) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([i]) => i !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (!X.walking) { fly((b - a) * 0.25); pan(dx / 2, dy / 2); } }
+    else if (!X.walking && (drag.b === 2 || drag.b === 1)) pan(dx, dy); else [cam.yaw, cam.pitch] = dragLook(cam.yaw, cam.pitch, dx, dy, P.camera);
     p[0] = e.clientX; p[1] = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); touch();
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world) pickAt(e.clientX, e.clientY); };
+  const up = (e) => { ptrs.delete(e.pointerId); if (!drag) return; const d = drag; if (!ptrs.size) { drag = null; gl.classList.remove('drag'); } if (d.moved < 5 && d.b === 0 && e.type === 'pointerup' && world && !X.walking) pickAt(e.clientX, e.clientY); };
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); gl.addEventListener('pointerleave', () => { cur.at = null; setCursor(null); }); gl.addEventListener('contextmenu', (e) => e.preventDefault());
-  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
+  gl.addEventListener('wheel', (e) => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (world && !X.walking && !X.filming) fly(-Math.sign(d) * Math.min(60, Math.abs(d)) * 0.14 * (P.camera.wheel / 100) * (held('fast') ? 4 : 1)); }, { passive: false });
   const fly = (d) => { cam.x += R.F[0] * d; cam.y += R.F[1] * d; cam.z += R.F[2] * d; touch(); };
   const pan = (dx, dy) => { const k = 0.09; for (const [i, a] of [[0, 'x'], [1, 'y'], [2, 'z']]) cam[a] += (-R.R[i] * dx + R.U[i] * dy) * k; touch(); };
   let going = [0, 0, 0]; // blocks a second along x, y and z
   function move(dt) {
+    if (X.walking && view === '3d') { going = [0, 0, 0]; return X.walkStep(dt, held); }
     if (!world || view === 'map') going = [0, 0, 0]; if (!world || (!keys.size && !going.some(Boolean))) return; const v = P.speed * (held('fast') ? 4 : 1), f = held('forward') - held('back'), r = held('right') - held('left'), u = held('up') - held('down');
     if (view === 'map') { if (f || r) { const k = (v * dt * 25) / M.s; M.x += r * k; M.z -= f * k; mapMoved(); } return; } // at the usual speed about 550 pixels a second, however far it is zoomed out
     const want = flySpeed(cam.yaw, cam.pitch, f, r, u, v, P.camera); going = P.camera.glide ? glideTo(going, want, dt) : want; if (!going.some(Boolean)) return; cam.x += going[0] * dt; cam.y += going[1] * dt; cam.z += going[2] * dt; touch();
@@ -115,11 +116,11 @@ function startApp() {
     if (m <= 25) slow = 0; if (m > 25 && quality > floor) { if (!R.soft && ++slow < 4) return; ceil = quality; quality = Math.max(floor, quality * Math.max(0.5, Math.sqrt(16 / m))); calm = 0; } else if (m < 19 && quality < 1 && ++calm > 15) { quality = Math.min(1, ceil * 0.95, quality * 1.12); calm = 0; }
   }
   function frame(now) {
-    requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now;
+    requestAnimationFrame(frame); const gap = now - last, dt = Math.min(0.1, gap / 1000); last = now; if (X.filming) return;
     if (due) { due = false; schedule(); }
     const cover = world && open && !smallScreen() ? $('panel').offsetWidth + 12 : 0; if (inset !== cover) { inset = still() || Math.abs(cover - inset) < 1 ? cover : inset + (cover - inset) * Math.min(1, dt * 18); touch(); mapMoved(); }
     if (view === 'map') { move(dt); return drawMap(); }
-    if (!dim) return; if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
+    if (!dim) return; if (X.playing) X.playStep(now); if (cur.at && cur.stale && !drag && drawn && now - cur.t > (R.soft ? 400 : 50)) { cur.stale = false; cur.t = now; const h = R.pick(...pixel(...cur.at)); setCursor(h && h.block, h && h.t); }
     move(dt); const pose = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].join(); if (pose !== seen) { seen = pose; movedAt = now; cur.stale = true; }
     const moving = drag || now - movedAt < 250 || (R.soft && pending > 0), full = R.soft ? Math.min(1, dpr()) : dpr(), px = moving ? full * quality : full, w = Math.max(1, Math.round(vw() * px)), h = Math.max(1, Math.round(innerHeight * px)); if (gl.width !== w || gl.height !== h) { gl.width = w; gl.height = h; touch(); }
     if (plates.length && world && !still() && !R.soft) dirty = true; // the placeholders shimmer
@@ -129,7 +130,7 @@ function startApp() {
   const pixel = (x, y) => { const r = gl.getBoundingClientRect(); return [((x - r.left) / r.width) * gl.width, ((y - r.top) / r.height) * gl.height]; };
   /** With chunk borders on, the chunk under the cursor gets a box around it, as with F3 + G in the game. */
   const outline = () => { const p = S.grid && (cur.p || sel), c = p && R.chunks.get((p[0] >> 4) + ',' + (p[2] >> 4)); return c ? [c.cx, c.cz, c.y0, c.y1] : null; };
-  setInterval(() => { schedule(); hudBusy(); if (!cur.p && performance.now() - movedAt > 200) ask(); }, 120);
+  setInterval(() => { if (X.filming) return; schedule(); hudBusy(); if (!cur.p && performance.now() - movedAt > 200) ask(); }, 120);
   const COMP = ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'];
 
   // ---- what the cursor points at: shown in the status pill and the inspector ----
@@ -150,7 +151,7 @@ function startApp() {
   }
   function inspectUI() {
     if (!open || $('t-inspect').hidden || !world) return; const p = point(), i = cur.info, from = cur.p ? 'Cursor' : sel ? 'Selection' : 'Camera', t = (((cam.yaw / (2 * Math.PI)) % 1) + 1) % 1; text('chFrom', from); $('chFrom').className = cur.p ? 'tag live' : 'tag';
-    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chSpent', T.spent(p[0] >> 4, p[2] >> 4) || '–'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
+    text('chAt', `${big(p[0] >> 4)}, ${big(p[2] >> 4)}`); text('chIn', `${p[0] & 15}, ${p[2] & 15}`); text('chReg', dim.kind === 'region' ? `r.${p[0] >> 9}.${p[2] >> 9}.${/McRegion/.test(dim.format) ? 'mcr' : 'mca'}` : '–'); text('chSpent', T.spent(p[0] >> 4, p[2] >> 4) || '–'); const sl = X.isSlime(p[0] >> 4, p[2] >> 4); text('chSlime', sl === null ? '–' : sl ? 'Yes' : 'No'); text('chBiome', i && i.biome ? pretty(i.biome) : '–'); text('chBlock', i ? pretty(i.name) : exists(p[0] >> 4, p[2] >> 4) === false ? 'Not generated' : '–');
     text('chCam', `${big(cam.x)} ${big(cam.y)} ${big(cam.z)}, ${COMP[Math.round(t * 8) % 8]}`);
   }
   const zoomBy = (d) => (view === 'map' ? zoomAt(d > 0 ? 1.5 : 1 / 1.5, midX(), innerHeight / 2) : fly(d * 14)); $('zin').onclick = () => zoomBy(1); $('zout').onclick = () => zoomBy(-1);
@@ -160,14 +161,14 @@ function startApp() {
   }
   let opening = '';
   // [keys the user can change] or a fixed text, and what it does
-  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
+  const KEYS = { '3d': [[['forward', 'left', 'back', 'right'], 'Fly'], [['up', 'down'], 'Up and down'], [['fast'], 'Faster'], ['Drag', 'Look around'], ['Right-drag', 'Slide sideways'], ['Wheel', 'Move forward and back'], ['Click', 'Inspect a block or image'], [['walk'], 'Walk around'], [['measure'], 'Measure or select an area'], [['film'], 'Make a video'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to the map'], [['panel'], 'Show or hide inspector']], map: [[['forward', 'left', 'back', 'right'], 'Move'], [['fast'], 'Faster'], ['Drag', 'Pan'], ['Wheel', 'Zoom'], ['Click', 'Inspect a spot'], [['measure'], 'Measure or select an area'], [['bookmark'], 'Bookmark this place'], [['map'], 'Switch to 3D'], [['panel'], 'Show or hide inspector']] };
   function helpUI(open) { if (open !== undefined) { $('help').hidden = !open; $('helpBtn').setAttribute('aria-expanded', open); } $('keys').replaceChildren(...KEYS[view].flatMap(([k, t]) => [el('dt', {}, ...(Array.isArray(k) ? k.map((q) => P.name(q)) : [k]).map((q) => el('kbd', { textContent: q }))), el('dd', { textContent: t })])); }
   $('helpEdit').onclick = () => { drawer(true); tabs('view'); $('keysTop').scrollIntoView({ block: 'start' }); };
   $('helpBtn').onclick = () => { helpUI($('help').hidden); }; $('helpClose').onclick = () => { helpUI(false); try { localStorage.setItem('mcwv-help', 'seen'); } catch (e) {} };
 
   // ---- inspector ----
   async function pickAt(x, y) {
-    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch(); if (T.ms.on) return T.click(h && h.block);
+    const [qx, qy] = pixel(x, y), h = R.pick(qx, qy), pic = R.pics.hit(R.ray(qx, qy)); touch(); if (T.picking) return T.click(h && h.block);
     if (pic && (!h || pic[0] < h.t + 0.15)) { const [, p, w, hh] = pic; return select([p.x + p.n[0] * 0.05, p.y + p.n[1] * 0.05, p.z + p.n[2] * 0.05].map(Math.floor), { pic: p, size: p.full || [w, hh] }); } if (!h) return select(null);
     const [bx, by, bz] = h.block; const i = await call(ownerOf(bx >> 4, bz >> 4), { op: 'block', x: bx, y: by, z: bz }).catch(() => null); if (i) select([bx, by, bz], i);
   }
@@ -204,7 +205,7 @@ function startApp() {
       const w = ownerOf(cx, cz); if (w.busy >= 2) continue; if (dim.kind === 'region') { const r = regionIdx.get(t.x + ',' + t.z); if (!r.bits) { loadIndex(t.x + ',' + t.z, r); continue; } let any = 0; for (let a = 0; a < CELL; a++) for (let b = 0; b < CELL; b++) any |= r.bits[((cx + a) & 31) + ((cz + b) & 31) * 32]; if (!any) { t.st[j] = 2; mapLeft--; continue; } }
       t.st[j] = 1; const g = mapGen, ep = epoch;
       call(w, { op: 'map', cx, cz, n: CELL, sliceY: S.slice }).then((m) => {
-        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) ? 0 : 2; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
+        if (g !== mapGen || ep !== epoch) return; t.st[j] = again(m) || (t.redo && t.redo[j]) ? 0 : 2; if (t.redo) t.redo[j] = false; if (!m) return; const px = m.px; (t.want ||= [])[j] = m.want; (t.bad ||= [])[j] = m.bad; if (!t.cv) { t.cv = el('canvas', { width: 512, height: 512 }); t.c = t.cv.getContext('2d'); if (t.mini) t.c.drawImage(t.mini, 0, 0, 512, 512); } if (!t.mini) { t.mini = el('canvas', { width: 64, height: 64 }); t.m = t.mini.getContext('2d'); }
         const X = (j & 3) * 128, Z = (j >> 2) * 128; t.c.putImageData(new ImageData(px, 128, 128), X, Z); t.m.clearRect(X / 8, Z / 8, 16, 16); t.m.drawImage(t.cv, X, Z, 128, 128, X / 8, Z / 8, 16, 16); mapDirty = true;
       }, () => { if (g === mapGen && ep === epoch) t.st[j] = 2; }).finally(() => { mapTodo = true; });
     }
@@ -222,7 +223,7 @@ function startApp() {
     const now = performance.now(); if (mapLeft && !still() && now - mapAt > 40) mapDirty = true; const d = dpr(), w = Math.round(vw() * d), h = Math.round(innerHeight * d); if (mc.width !== w || mc.height !== h) { mc.width = w; mc.height = h; mapDirty = true; } if (!mapDirty) return; mapDirty = false; mapAt = now;
     mx.setTransform(d, 0, 0, d, 0, 0); mx.fillStyle = '#0d0f12'; mx.fillRect(0, 0, vw(), innerHeight); mx.imageSmoothingEnabled = M.s < 1; const sz = 512 * M.s;
     for (const t of tiles.values()) { const [x, y] = toScreen(t.x * 512, t.z * 512); if (x > vw() || y > innerHeight || x + sz < 0 || y + sz < 0) continue; mapSkeleton(t, x, y); const i = M.s < 0.2 || !t.cv ? t.mini : t.cv; if (i) { const a = Math.round(x * d) / d, b = Math.round(y * d) / d; mx.drawImage(i, a, b, Math.round((x + sz) * d) / d - a, Math.round((y + sz) * d) / d - b); } }
-    T.under(mx, toScreen);
+    T.under(mx, toScreen); X.under(mx, toScreen);
     const lines = (step, style) => { const k = step * M.s; if (k < 7) return; mx.strokeStyle = style; mx.lineWidth = 1; mx.beginPath(); const [ox, oy] = toScreen(0, 0); for (let x = ((ox % k) + k) % k; x < vw(); x += k) { mx.moveTo(Math.round(x) + 0.5, 0); mx.lineTo(Math.round(x) + 0.5, innerHeight); } for (let y = ((oy % k) + k) % k; y < innerHeight; y += k) { mx.moveTo(0, Math.round(y) + 0.5); mx.lineTo(vw(), Math.round(y) + 0.5); } mx.stroke(); };
     if (S.grid) { lines(16, 'rgba(13,15,18,.4)'); lines(512, 'rgba(16,185,129,.75)'); }
     if (cur.p && 16 * M.s >= 7) { const k = 16 * M.s, [a, b] = toScreen((cur.p[0] >> 4) * 16, (cur.p[2] >> 4) * 16); mx.strokeStyle = '#10b981'; mx.lineWidth = 1.5; mx.strokeRect(a, b, k, k); }
@@ -243,15 +244,16 @@ function startApp() {
     const p = mp.get(e.pointerId); if (!p) { const [x, z] = mapSpot(e); if (cur.p && cur.p[0] === x && cur.p[2] === z) return; mapDirty = true; return setCursor([x, null, z]); }
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (mp.size === 2) { const o = [...mp.entries()].find(([i]) => i !== e.pointerId)[1]; zoomAt(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / Math.max(1, Math.hypot(p[0] - o[0], p[1] - o[1])), o[0], o[1]); } else { M.x -= dx / M.s; M.z -= dy / M.s; } p[0] = e.clientX; p[1] = e.clientY; mdrag.moved += Math.abs(dx) + Math.abs(dy); mapMoved();
   });
-  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); if (T.ms.on) return T.click(i && [x, i.y, z]); i ? select([x, i.y, z], i) : select(null); };
+  const mup = async (e) => { mp.delete(e.pointerId); if (!mdrag || mp.size || mdrag.moved > 5 || e.type !== 'pointerup') return; const [x, z] = mapSpot(e), i = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null); if (T.picking) return T.click(i && [x, i.y, z]); i ? select([x, i.y, z], i) : select(null); };
   mc.addEventListener('pointerup', mup); mc.addEventListener('pointercancel', mup); mc.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); setCursor([mapSpot(e)[0], null, mapSpot(e)[1]]); }, { passive: false });
-  function setView(v) { $('marks').hidden = v !== '3d'; view = v; cur.p = cur.at = cur.info = null; helpUI(); $('v3d').setAttribute('aria-pressed', v === '3d'); $('vmap').setAttribute('aria-pressed', v === 'map'); gl.hidden = v !== '3d'; mc.hidden = v !== 'map'; if (v === 'map') { M.x = cam.x; M.z = cam.z; mapMoved(); } if (sel) select(sel, selInfo, true); touch(); pill(); hudBusy(); schedule(); ask(); }
+  function setView(v) { if (v === 'map') { X.stopWalk(); X.stopPlay(); } $('marks').hidden = v !== '3d'; view = v; cur.p = cur.at = cur.info = null; helpUI(); $('v3d').setAttribute('aria-pressed', v === '3d'); $('vmap').setAttribute('aria-pressed', v === 'map'); gl.hidden = v !== '3d'; mc.hidden = v !== 'map'; if (v === 'map') { M.x = cam.x; M.z = cam.z; mapMoved(); } if (sel) select(sel, selInfo, true); touch(); pill(); hudBusy(); schedule(); ask(); }
 
   // ---- navigation ----
   const dimMatches = (d, dim_ = dim) => { if (d === undefined || d === null) return dim_.label === 'Overworld'; const m = { 0: 'Overworld', '-1': 'Nether', 1: 'The End', 'minecraft:overworld': 'Overworld', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'The End' }[d]; return m ? m === dim_.label : String(d) === dim_.label; };
   function places() { if (!world || !dim) return []; const o = [], i = world.info; if (i.spawn && dim.label === 'Overworld') o.push({ name: 'World spawn', pos: i.spawn, spawn: true }); for (const p of i.players || []) if (dimMatches(p.dim)) o.push(p); return o; }
   function lookFrom(x, y, z, back = 34) { cam.pitch = 0.62; cam.x = x + 0.5 + Math.sin(cam.yaw) * back; cam.z = z + 0.5 - Math.cos(cam.yaw) * back; cam.y = y + back * 0.72; touch(); schedule(); }
   async function flyTo(x, y, z, expose) { // expose: cut away right above this block
+    X.stopWalk(); X.stopPlay();
     const top = await call(ownerOf(x >> 4, z >> 4), { op: 'column', x: Math.floor(x), z: Math.floor(z), sliceY: dim.nether ? S.slice : 1e6 }).catch(() => null);
     if (y === null || y === undefined) y = top ? top.y : 70; ground = top ? Math.min(top.y, y + 40) : y;
     if (top && y < top.y - (expose ? 0 : 3)) { setSlice(Math.floor(y) + (expose ? 1 : 3)); lookFrom(x, y, z, 14); } else { if (S.slice < y) setSlice(1e6); lookFrom(x, y, z); } M.x = x; M.z = z; mapMoved();
@@ -360,14 +362,15 @@ function startApp() {
     }
     box.replaceChildren(c);
   }
+  const noSurvey = () => ({ boxes: [], mobs: [], starts: [], portals: [], heat: [], texts: [], load: [] });
   /** Reads every chunk of every dimension once, whenever the workers have no terrain to load: pictures, items, mobs, structures, portals and time spent. */
   async function surveyWorld(w, everything) {
     if (w.scan && !(everything && w.scan.left)) return; const run = ++scanRun, jobs = [], size = (l) => l.reduce((a, r) => a + r.e.size, 0), cell = (r) => (q) => q.x >> 5 === r.x && q.z >> 5 === r.z, region = (d, l, mcc, ents) => l.map((r) => ({ d, r, ents, mcc: (mcc || []).filter(cell(r)) }));
-    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; d.survey = { boxes: [], mobs: [], starts: [], portals: [], heat: [] }; if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc, true)); }
+    const terrain = w.dims.reduce((a, d) => a + size(d.regions || []) + size(d.alpha || []), 0), first = !w.scan; if (first) for (const d of w.dims) { d.hung = []; d.survey = noSurvey(); if (d.kind === 'region') jobs.push(...region(d, d.entities || [], d.entMcc, true)); }
     if (first && (w.features || []).length) for (const d of w.dims) { const own = w.features.filter((e) => e.path === [w.root, d.key, 'data', e.path.split('/').pop()].filter(Boolean).join('/')); if (own.length) d.survey.starts.push(...(await oldStructures(own))); }
     const go = everything || terrain < 1.5e9; if (go) for (const d of w.dims) if (d.kind === 'region') jobs.push(...region(d, d.regions, d.mcc)); else if (d.kind === 'alpha') for (let i = 0; i < d.alpha.length; i += 64) jobs.push({ d, alpha: d.alpha.slice(i, i + 64) });
     const sc = (w.scan = { on: jobs.length > 0, done: 0, total: jobs.length, bad: first ? 0 : w.scan.bad, left: go ? 0 : terrain }); let next = 0, shown = 0, pics = 0; const live = () => run === scanRun && w === world, add = (to, l) => { for (const x of l) to.push(x); };
-    const refresh = (end) => { if (pics !== (pics = w.dims.reduce((a, d) => a + (d.hung || []).length, 0)) || end) { w.placed = null; mapDirty = true; touch(); } picsUI(); T.surveyed(end); }, one = async (wk, j, m) => { while (live() && ((view === 'map' ? mapLeft : pending) || T.busy)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'survey', ...m }).catch(() => null); if (!live()) return; if (!r) { sc.bad++; return; } sc.bad += r.bad; add(j.d.hung, r.pics); for (const k of ['boxes', 'mobs', 'starts', 'portals', 'heat']) add(j.d.survey[k], r[k]); if (r.portals.length) j.d.survey.gates = null; };
+    const refresh = (end) => { if (pics !== (pics = w.dims.reduce((a, d) => a + (d.hung || []).length, 0)) || end) { w.placed = null; mapDirty = true; touch(); } picsUI(); T.surveyed(end); }, one = async (wk, j, m) => { while (live() && ((view === 'map' ? mapLeft : pending) || T.busy)) await new Promise((r) => setTimeout(r, 60)); if (!live()) return; const r = await call(wk, { op: 'survey', ...m }).catch(() => null); if (!live()) return; if (!r) { sc.bad++; return; } sc.bad += r.bad; add(j.d.hung, r.pics); for (const k of ['boxes', 'mobs', 'starts', 'portals', 'heat', 'texts', 'load']) add(j.d.survey[k], r[k]); if (r.portals.length) j.d.survey.gates = null; };
     refresh(true); await Promise.all(workers.map(async (wk) => { while (live() && next < jobs.length) { const j = jobs[next++]; if (j.alpha) await one(wk, j, { alpha: j.alpha }); else for (let k = 0; k < 1024 && live(); k += 32) await one(wk, j, { r: j.r, mcc: j.mcc, ents: j.ents, from: k, to: k + 32 }); if (!live()) return; sc.done++; if (performance.now() - shown > 700) { shown = performance.now(); refresh(); } } }));
     if (live()) { sc.on = false; refresh(true); } else if (sc.on) w.scan = null; // another world was opened part-way: start over next time
   }
@@ -425,9 +428,28 @@ function startApp() {
     $, el, row, tool, dot, spot, heading, toast, pretty, big, call, workers, newWorker, ownerOf, S, R, M, cam, touch, mapMoved, exists, flyTo, setView: (v) => setView(v), openDim: (d) => openDim(d), openPlayer, away: () => away(), drawer: (o) => drawer(o), select, setSlice: (v) => setSlice(v), schedule, inApp: location.hostname === 'mcwv.localhost' || location.protocol === 'mcwv:', api: (p, body) => api(p, body), diskEntries: (l) => diskEntries(l), fromFiles, addLooks, readPack: (f) => readPack(f), applyPacks: (v) => applyPacks(v), groupKey: (w) => groupKey(w), title: (w) => title(w),
     refresh: () => { if ($('stats').open && shows === 'inv' && openPlayer.now) openPlayer(openPlayer.now, 'inv'); T.findUI(true); }, drawing: () => (view === 'map' ? mapLeft : pending) > 0, redraw: () => { mapDirty = true; }, surveyAll: () => surveyWorld(world, true), setBase: (b, n) => { base = b; if (n !== undefined) note = n; }, layer: (l) => (l < PATTERNS.length ? { size: 16, px: R.proc[l] } : { size: look.size, px: look.list[l - PATTERNS.length] }),
     indexAll: async (x0, z0, x1, z1) => { if (dim.kind === 'region') await Promise.all([...regionIdx].filter(([, r]) => !r.bits && r.x * 512 <= x1 && r.x * 512 + 511 >= x0 && r.z * 512 <= z1 && r.z * 512 + 511 >= z0).map(([k, r]) => loadIndex(k, r))); },
-    get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; },
+    get world() { return world; }, get dim() { return dim; }, get view() { return view; }, get openId() { return openId; }, get sel() { return sel; }, get packs() { return packs; }, get base() { return base; }, get look() { return look; }, get lazy() { return lazy; }, set lazy(v) { lazy = v; }, set note(v) { note = v; }, get mine() { return mine; }, get regions() { return regionIdx; }, get open() { return open; }, openedAt: 0,
+    tab: (t) => tabs(t), noSurvey, waypoints: () => waypoints(), places: () => places(), swapDim, swapBack, freshen, filmed: () => { mapMoved(); schedule(); touch(); }, tileRegions: () => (dim.kind === 'region' ? [...regionIdx.values()] : bounds.regs), setCaves: (on) => { if (S.caves !== on) { S.caves = on; autoCaves = false; $('caves').checked = on; remesh(); } },
+    surveyed: () => { world.placed = null; mapDirty = true; touch(); picsUI(); T.surveyed(true); }, infoChanged(more) { applyNames(); if (more) { dimsUI(world); for (const b of $('dims').children) if (!b.rest) b.setAttribute('aria-pressed', b.dim === dim); } info(); peopleUI(); wpUI(); T.findUI(true); mapDirty = true; touch(); lookUp(); },
+    /** The block in the middle of the picture. */
+    middle: () => { const h = drawn && R.pick(gl.width * (0.5 - inset / vw() / 2), gl.height / 2); return h && h.block; },
+    /** Regions on screen, as x0, z0, x1, z1. */
+    seen: () => { const [x, z, a, b] = view === 'map' ? [M.x, M.z, vw() / M.s / 2 + 64, innerHeight / M.s / 2 + 64] : [cam.x, cam.z, S.dist * 16 + 32, S.dist * 16 + 32]; return [x - a, z - b, x + a, z + b].map((v) => Math.floor(v / 512)); },
+    /** Waits until everything around the camera is there. */
+    settled: async (stop) => { const t = performance.now(); while (!stop()) { due = false; schedule(); if (!pending && ![...chunks.values()].some((c) => c.busy) && !(T.loading && performance.now() - t < 15000)) return; await new Promise((r) => setTimeout(r, 3)); } },
+    /** One finished picture of the 3D view at any size. Read it from the canvas at once. */
+    shoot: (w, h) => { if (gl.width !== w) gl.width = w; if (gl.height !== h) gl.height = h; R.setCamera(cam, w / h, Math.max(400, S.dist * 24 + Math.abs(cam.y - 60) * 1.5)); R.render(env(), null, { list: [], y: ground, t: 0 }, null); },
   };
-  let openId = null, mine = [], packs = []; const T = startTools(A);
+  /** Shows another dimension, or the same one of another copy, without touching the panels. */
+  async function swapDim(d, i) { if (i) d.modIds = i.modIds; readDim(d); await all({ op: 'open', dim: forWorkers(d) }); }
+  async function swapBack(d) { await swapDim(d); syncUI(); mapMoved(); schedule(); touch(); }
+  /** The game saved these chunks, or made new region files: read them again and redraw what shows them. */
+  async function freshen({ add, heads, land, ents }) {
+    for (const r of add) if (!r.ents && !r.mcc) regionIdx.set(r.x + ',' + r.z, { x: r.x, z: r.z }); for (const h of heads) { const r = !h.ents && regionIdx.get(h.k); if (!r) continue; r.bits = new Uint8Array(1024); for (let i = 0; i < 1024; i++) r.bits[i] = h.h[i * 4 + 3] && (h.h[i * 4] | h.h[i * 4 + 1] | h.h[i * 4 + 2]) ? 1 : 0; const t = tiles.get(h.k); if (t) t.has = null; }
+    const keys = land.concat(ents).map((c) => c.join()); await all({ op: 'fresh', add, heads, chunks: keys }); X.changed(keys); const near = new Set(keys); for (const [x, z] of land) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.add(x + a + ',' + (z + b));
+    for (const k of near) { const c = chunks.get(k); if (c) { if (c.busy) c.redo = true; else c.gen = -1; } const [x, z] = k.split(',').map(Number), t = tiles.get((x >> 5) + ',' + (z >> 5)); if (!t) continue; const j = ((z & 31) >> 3) * 4 + ((x & 31) >> 3); if (t.st[j] === 1) (t.redo ||= [])[j] = true; else t.st[j] = 0; } cur.key = ''; due = mapTodo = mapDirty = true; touch();
+  }
+  let openId = null, mine = [], packs = []; let X = null; const T = startTools(A);
 
   // ---- opening worlds ----
   const status = (m, err) => { $('startMsg').textContent = m; $('startMsg').className = err ? 'err' : m.endsWith('…') ? 'on' : ''; if (!world) return; opening = !err && m.endsWith('…') ? m : ''; hudBusy(); if (m && !opening && $('start').hidden) toast(m, !err); };
@@ -484,7 +506,7 @@ function startApp() {
     } catch (e) { console.error(e); if (!world) showStart(); status(e.message || String(e), true); }
   }
   async function openWorld(w, id = null) {
-    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; T.world(); looked.clear(); mineUI(); T.textures(w, id); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
+    status('Opening world…'); w.info = await readWorldInfo(w); w.info.people ||= w.info.players; if (!w.ready) { w.ready = true; w.wps = []; w.wpFiles = 0; await findExtras(w); } R.pics.clear(); world = w; openId = id; A.openedAt = Date.now(); T.world(); looked.clear(); mineUI(); T.textures(w, id); applyNames(); S.time = S.sky ? Math.max(0, Math.min(23900, w.info.time || 6000)) : 6000;
     $('start').hidden = true; for (const i of ['bar', 'panel', 'pill']) $(i).hidden = false; if (smallScreen()) drawer(false); let seen = smallScreen(); try { seen ||= localStorage.getItem('mcwv-help') === 'seen'; } catch (e) {} helpUI(!seen);
     const i = w.info; $('wname').textContent = i.name; $('wsub').textContent = [i.version && (/^\d/.test(i.version) ? 'Java ' + i.version : i.version), i.mode].filter(Boolean).join(', ') || w.dims[0].format;
     $('wicon').hidden = true; if (w.icon) readEntry(w.icon).then((b) => { $('wicon').src = URL.createObjectURL(new Blob([b], { type: 'image/png' })); $('wicon').hidden = false; }).catch(() => {});
@@ -496,14 +518,18 @@ function startApp() {
     $('dims').replaceChildren(...(usual ? three.map(([l, t, ic]) => btn(t, ic, w.dims.find((d) => d.label === l))) : rest.length ? [] : w.dims.map((d) => btn(d.label, 'overworld', d))));
     if (rest.length) { const m = el('select', { ariaLabel: 'Other dimensions' }, el('option', { value: '', textContent: usual ? `${rest.length} more` : 'Dimension', disabled: true, hidden: true }), ...rest.map((d, i) => el('option', { value: i, textContent: d.label }))); m.rest = rest; m.onchange = () => { m.blur(); openDim(rest[m.value]); }; $('dims').append(m); }
   }
-  /** last: the view to go back to, instead of the usual starting point. */
-  async function openDim(d, last) {
-    epoch++; gen++; dim = d; R.clear(); chunks.clear(); tiles = new Map(); mapGen++; meshErrors = 0; pending = 0; select(null); if (!d.noSky) ground = 64; touch(); $('found').replaceChildren();
-    if (world) d.modIds = world.info.modIds; if (d.kind !== 'region' && d.kind !== 'alpha') d.regions = [];
+  /** What the page itself has to know about a dimension. */
+  function readDim(d) {
+    epoch++; gen++; dim = d; R.clear(); chunks.clear(); tiles = new Map(); mapGen++; meshErrors = 0; pending = 0; plates = []; if (d.kind !== 'region' && d.kind !== 'alpha') d.regions = [];
     regionIdx = new Map((d.regions || []).map((r) => [r.x + ',' + r.z, { x: r.x, z: r.z }])); alphaSet = d.kind === 'alpha' ? new Set(d.alpha.map((r) => r.x + ',' + r.z)) : null;
     const rs = new Map(), add = (cx, cz) => rs.set((cx >> 5) + ',' + (cz >> 5), { x: cx >> 5, z: cz >> 5 }); if (d.kind === 'alpha') d.alpha.forEach((r) => add(r.x, r.z)); else if (d.kind === 'flat') for (let x = 0; x * 512 < d.w; x++) for (let z = 0; z * 512 < d.l; z++) add(x * 32, z * 32); else if (d.kind === 'demo') for (const x of [-9, 9]) for (const z of [-9, 9]) add(x, z); bounds = { regs: [...rs.values()] };
-    for (const b of $('dims').children) if (b.rest) { const i = b.rest.indexOf(d); b.value = i < 0 ? '' : i; b.className = i < 0 ? '' : 'on'; } else b.setAttribute('aria-pressed', b.dim === d); plates = []; cur.p = cur.info = null; cur.key = '';
-    S.slice = d.nether ? 100 : 1e6; const ep = epoch; await all({ op: 'open', dim: { kind: d.kind, regions: d.regions, mcc: d.mcc, alpha: d.alpha, entities: d.entities, entMcc: d.entMcc, pics: d.pics, noSky: d.noSky, nether: d.nether, end: d.end, w: d.w, h: d.h, l: d.l, blocks: d.blocks, data: d.data, indev: d.indev, modIds: d.modIds } }); if (ep !== epoch) return;
+  }
+  const forWorkers = (d) => ({ kind: d.kind, regions: d.regions, mcc: d.mcc, alpha: d.alpha, entities: d.entities, entMcc: d.entMcc, pics: d.pics, noSky: d.noSky, nether: d.nether, end: d.end, w: d.w, h: d.h, l: d.l, blocks: d.blocks, data: d.data, indev: d.indev, modIds: d.modIds });
+  /** last: the view to go back to, instead of the usual starting point. */
+  async function openDim(d, last) {
+    X.stopWalk(); X.stopPlay(); if (world) d.modIds = world.info.modIds; readDim(d); select(null); if (!d.noSky) ground = 64; touch(); $('found').replaceChildren();
+    for (const b of $('dims').children) if (b.rest) { const i = b.rest.indexOf(d); b.value = i < 0 ? '' : i; b.className = i < 0 ? '' : 'on'; } else b.setAttribute('aria-pressed', b.dim === d); cur.p = cur.info = null; cur.key = '';
+    S.slice = d.nether ? 100 : 1e6; const ep = epoch; await all({ op: 'open', dim: forWorkers(d) }); if (ep !== epoch) return;
     if (!world) return schedule(); syncUI(); info(); peopleUI(); wpUI(); T.dim(); if (!looking) whoUI(); lookUp();
     const ps = places(), p = ps.find((x) => !x.spawn) || ps[0], want = p ? p.pos : [8, 0, 8], [x, z] = last ? [0, 0] : await nearestChunk(Math.floor(want[0]), Math.floor(want[2])); if (ep !== epoch) return;
     if (last) { T.settle(last); const t = await call(ownerOf(cam.x >> 4, cam.z >> 4), { op: 'column', x: Math.floor(cam.x), z: Math.floor(cam.z), sliceY: S.slice }).catch(() => null); if (ep === epoch) { if (t) ground = t.y; pill(); ask(); } return; }
@@ -604,8 +630,8 @@ function startApp() {
     status('Listing files…'); const out = [], walk = async (n, pre) => { if (n.isFile) { const f = await new Promise((a, b) => n.file(a, b)).catch(() => null); if (f) out.push({ path: pre + n.name, size: f.size, file: f }); } else { const r = n.createReader(); for (;;) { const b = await new Promise((x, y) => r.readEntries(x, y)); if (!b.length) break; await Promise.all(b.map((c) => walk(c, pre + n.name + '/'))); } } }; for (const i of items) await walk(i, ''); openEntries(out);
   });
 
-  A.store = T.store; A.keysChanged = () => helpUI(); const P = startSettings(A);
+  A.store = T.store; A.keysChanged = () => { helpUI(); if (X) X.filmUI(); }; const P = startSettings(A); A.T = T; A.P = P; X = A.X = startMore(A);
   syncUI(); select(null); requestAnimationFrame(frame);
   idb('readonly', (s) => s.get('packs')).then((p) => { if (p && p.length) { packs = p; return applyPacks(false).then(() => T.textures(world, openId)); } }).catch(() => {});
-  window.__viewer = { T, A, P, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
+  window.__viewer = { T, A, P, X, chunks, tiles: () => tiles, look: () => look, mine: () => mine, openMine, openPlayer, surveyWorld, drawer, tabs, select, cur, M, plates: () => plates.length, inset: () => inset, waypoints, placed, openStats: (p) => openPlayer(p, 'stats'), world: () => world, cam, S, R, openEntries, addPacks, flyTo, setView, openDim, state: () => ({ world: world && world.info, dims: world && world.dims.map((d) => d.label), dim: dim && dim.label, chunks: R.chunks.size, quality, signs: R.signCount, pics: R.picCount, soft: R.soft, pending, mapLeft, meshErrors, errs: [...chunks.values()].filter((c) => c.err).slice(0, 3).map((c) => c.err) }) };
 }

@@ -43,10 +43,10 @@ function startTools(A) {
   }
 
   // ---- search ----
-  let kind = 'items', hits = [], only = null, foundOn = true, limit = 200; const HINT = { items: 'elytra, diamond, mending', blocks: 'diamond_ore, chest, spawner', mobs: 'wolf, librarian, a name', starts: 'village, stronghold', portals: '' };
+  let kind = 'items', hits = [], only = null, foundOn = true, limit = 200; const HINT = { items: 'elytra, diamond, mending', blocks: 'diamond_ore, chest, spawner', mobs: 'wolf, librarian, a name', starts: 'village, stronghold', portals: '', texts: 'a word from a sign or book' };
   const COMMON = new Set(['Mineshaft', 'Ruined portal', 'Shipwreck', 'Ocean ruin', 'Buried treasure', 'Nether fossil', 'Desert well', 'Ore shard', 'Sphere cage']), startsOff = new Set(COMMON), mobsOn = new Set(['named', 'pet', 'villager', 'animal']), MOBS = [['named', 'Named', '#ffd45e'], ['pet', 'Pets', '#8fd0ff'], ['villager', 'Villagers', '#d6a77a'], ['animal', 'Animals', '#a8d659'], ['hostile', 'Monsters', '#ff7a66'], ['other', 'Other', '#b6bdc8']];
   const dims = () => (A.world ? A.world.dims : []), dist = (d, p, o) => (d === A.dim ? Math.hypot(p[0] - o[0], p[2] - o[2]) : 1e12), named = (u) => { const p = u && (A.world.info.people || []).find((q) => q.uuid === u); return p ? p.name : null; };
-  $('findKinds').onclick = (e) => { const k = e.target.closest('button'); if (!k || k.dataset.kind === kind) return; kind = k.dataset.kind; only = null; limit = 200; if (kind !== 'blocks') $('findIn').value = ''; hits = []; findUI(); $('t-find').scrollTop = 0; };
+  $('findKinds').onclick = (e) => { const k = e.target.closest('button'); if (!k || k.dataset.kind === kind) return; kind = k.dataset.kind; only = null; limit = 200; if (kind !== 'blocks') $('findIn').value = ''; if (kind !== 'portals' && A.X.planningNow) A.X.planning(false); hits = []; findUI(); $('t-find').scrollTop = 0; };
   let typed; $('findIn').oninput = () => { only = null; limit = 200; if (kind !== 'blocks') { clearTimeout(typed); typed = setTimeout(findUI, 140); } };
   $('foundOn').onchange = (e) => { foundOn = e.target.checked; A.redraw(); };
   /** What the survey has to say about how complete the answers are. */
@@ -58,7 +58,7 @@ function startTools(A) {
   const place = (h) => spot(h.pos), away = (h) => (h.d === A.dim ? null : h.d.label);
   let drawnKey = '';
   function findUI(force) {
-    press($('findKinds'), kind); $('findIn').placeholder = HINT[kind]; $('findIn').hidden = kind === 'portals'; $('findGo').hidden = kind !== 'blocks'; $('find').hidden = kind === 'portals'; if (!A.world) return; if (kind === 'blocks') { $('findChips').hidden = true; progress(); if (!hits.length) { $('findMsg').textContent = 'Searches outward from where you are.'; $('found').replaceChildren(); } return mark(); }
+    press($('findKinds'), kind); $('findIn').placeholder = HINT[kind]; $('findIn').hidden = kind === 'portals'; $('findGo').hidden = kind !== 'blocks'; $('find').hidden = kind === 'portals'; $('plan').hidden = kind !== 'portals' || !A.world; if (!A.world) return; if (kind === 'blocks') { $('findChips').hidden = true; progress(); if (!hits.length) { $('findMsg').textContent = 'Searches outward from where you are.'; $('found').replaceChildren(); } return mark(); }
     const sc = A.world.scan || {}, q = $('findIn').value.trim().toLowerCase().replace(/^minecraft:/, '').replace(/_/g, ' '), key = [kind, q, only, limit, sc.done, sc.on, A.dim && A.dim.label, A.world.root, startsOff.size, [...mobsOn]].join('|'); if (key === drawnKey && !force) return; drawnKey = key; const o = here(), words = q.split(/\s+/).filter(Boolean), has = (t) => words.every((w) => t.includes(w)), parts = [progress()]; let list = []; hits = [];
     const add = (title, l, rowOf) => { if (l.length) list.push(heading(title, l.length), ...l.slice(0, limit).map(rowOf)); if (l.length > limit) list.push(el('button', { className: 'btn quiet', textContent: `Show more (${num(l.length - limit)} left)`, on: { click: () => { limit += 500; findUI(); } } })); };
     if (kind === 'items') {
@@ -83,8 +83,14 @@ function startTools(A) {
       chips($('findChips'), groups.map(([g, l]) => [g, g, l.length, hue(g)]), on, (g) => { startsOff.has(g) ? startsOff.delete(g) : startsOff.add(g); findUI(); });
       for (const [g, l] of groups) { if (!on.has(g)) continue; l.sort((a, b) => dist(a.d, a.pos, o) - dist(b.d, b.pos, o)); for (const h of l) { h.color = hue(g); h.name = g; } hits.push(...l); add(g, l, (h) => row({ icon: dot(h.color), name: variant(h.s.kind, g), sub: away(h), at: place(h), go: () => go(h) })); }
       parts.push(all.length ? 'Only parts of the world that have been explored are saved, so others may exist.' : sc.on ? '' : 'No structures found.');
+    } else if (kind === 'texts') {
+      $('findChips').hidden = true; const all = []; for (const d of dims()) for (const t of (d.survey && d.survey.texts) || []) if (!words.length || has(`${t[4]} ${t[5] || ''} ${t[6] || ''}`.toLowerCase().replace(/_/g, ' ').replace(/\n/g, ' '))) all.push({ d, t, pos: [t[1], t[2], t[3]], block: !t[8], expose: true, color: t[0] === 'sign' ? '#e8d9a8' : '#c39bff' });
+      for (const p of A.world.info.people || []) { p.books ||= (() => { const l = []; for (const v of [p.inv, p.ender, p.equip]) booksIn(v, (b) => l.push(['book', 0, 0, 0, b.pages.join('\n\n'), b.title, b.by])); return l; })(); for (const t of p.books) if (!words.length || has(`${t[4]} ${t[5]} ${t[6]}`.toLowerCase().replace(/\n/g, ' '))) all.push({ d: A.dim, p, t, pos: o }); }
+      const flat = (t) => t.replace(/\s*\n\s*/g, ' / '), part = (t) => { const s = flat(t), i = words.length ? s.toLowerCase().indexOf(words[0]) : 0; return i > 30 ? '…' + s.slice(i - 16, i + 70) : s.slice(0, 90); }, l = all.sort((a, b) => dist(a.d, a.pos, o) - dist(b.d, b.pos, o)); for (const h of l) h.name = h.t[0] === 'sign' ? part(h.t[4]) : h.t[5] || 'Book and quill';
+      add('Signs', l.filter((h) => h.t[0] === 'sign'), (h) => row({ icon: dot(h.color), name: h.name, sub: away(h), at: place(h), title: h.t[4], go: () => go(h) })); add('Books', l.filter((h) => h.t[0] === 'book'), (h) => row({ icon: dot(h.color), name: h.name, sub: [h.t[6] && `by ${h.t[6]}`, h.p ? `carried by ${h.p.name}` : pretty(h.t[7] || ''), !h.p && away(h), words.length && part(h.t[4])].filter(Boolean).join(', '), at: h.p ? '' : place(h), go: () => A.X.readBook(h.t), extra: h.p ? null : tool('pin', 'Go there', () => go(h)) }));
+      hits = l.filter((h) => !h.p); parts.push(all.length ? (words.length ? `Found in ${num(all.length)} place${all.length === 1 ? '' : 's'}.` : all.length === 1 ? '1 sign or book with something written on it.' : `${num(all.length)} signs and books with something written on them.`) : sc.on ? '' : words.length ? 'Nobody wrote that.' : 'No written signs or books found.');
     } else {
-      const over = dims().find((d) => d.label === 'Overworld'), neth = dims().find((d) => d.nether), P = (d) => (d && d.survey ? (d.survey.gates ||= groupPortals(d.survey.portals)) : []), both = [[over, neth], [neth, over]]; $('findChips').hidden = true; if (A.dim === neth) both.reverse(); const v = A.world.info.dataVersion;
+      A.X.planUI(); const over = dims().find((d) => d.label === 'Overworld'), neth = dims().find((d) => d.nether), P = (d) => (d && d.survey ? (d.survey.gates ||= groupPortals(d.survey.portals)) : []), both = [[over, neth], [neth, over]]; $('findChips').hidden = true; if (A.dim === neth) both.reverse(); const v = A.world.info.dataVersion;
       for (const [d, other] of both) { const l = P(d).map((p) => ({ d, p, pos: p.at, name: 'Nether portal', color: '#c084fc' })).sort((a, b) => dist(d, a.pos, o) - dist(d, b.pos, o)); hits.push(...l); add(d ? d.label : '', l, (h) => { const k = portalLink(h.p, P(other), d === neth, v), back = k.portal && portalLink(k.portal, P(d), d !== neth, v), side = d === neth ? 'Overworld' : 'Nether'; return row({ icon: dot(h.color), name: k.portal ? `Leads to ${spot(k.portal.at)}` : `Would build a new one near ${k.to[0]} ~ ${k.to[2]}`, title: k.portal && back.portal !== h.p ? `Going back through comes out at ${back.portal ? spot(back.portal.at) : 'a new portal'}, not here` : '', sub: k.portal ? (back.portal === h.p ? `${side}, both ways` : `${side}, returns elsewhere`) : `No portal in range in the ${side}`, at: place(h), go: () => go(h), extra: k.portal ? tool('other', 'Go to the other side', () => go({ d: other, pos: k.portal.at })) : null }); }); }
       parts.push(hits.length ? 'Coordinates are where the portal stands. The first line says where stepping in takes you.' : sc.on ? '' : 'No Nether portals found.');
     }
@@ -92,7 +98,7 @@ function startTools(A) {
   }
   const hues = new Map(), hue = (g) => { if (!hues.has(g)) { let h = 0; for (const c of g) h = (h * 31 + c.charCodeAt(0)) >>> 0; hues.set(g, `hsl(${h % 360} 65% 68%)`); } return hues.get(g); }, variant = (k, g) => { const t = pretty(k.replace(/^.*:/, '')); return t.toLowerCase().replace(/^(ocean_|woodland )/, '') === g.toLowerCase() || !/village|mineshaft|shipwreck|ruin|portal/i.test(t) ? g : t; };
   function mark() { shown = null; A.redraw(); A.touch(); }
-  let shown = null; const marks = () => (!foundOn || !A.world ? [] : (shown && shown.dim === A.dim ? shown : ((shown = hits.filter((h) => h.d === A.dim).slice(0, 3000).map((h) => ({ name: h.name, pos: h.pos, color: h.color, small: true }))), (shown.dim = A.dim), shown)));
+  let shown = null; const marks = () => A.X.marks().concat(found()), found = () => (!foundOn || !A.world ? [] : (shown && shown.dim === A.dim ? shown : ((shown = hits.filter((h) => h.d === A.dim).slice(0, 3000).map((h) => ({ name: h.name, pos: h.pos, color: h.color, small: true }))), (shown.dim = A.dim), shown)));
   function blocks(l) { hits = l; mark(); }
 
   // ---- time spent: how long players kept each chunk loaded ----
@@ -140,9 +146,9 @@ function startTools(A) {
   // ---- measuring, and the area that exports use ----
   const ms = { on: false, a: null, b: null, low: null, high: null, live: null };
   const area = () => { const b = ms.b || ms.live; if (!ms.a || !b) return null; const lo = [0, 1, 2].map((i) => Math.min(ms.a[i], b[i])), hi = [0, 1, 2].map((i) => Math.max(ms.a[i], b[i])); if (ms.b && ms.low !== null) { lo[1] = ms.low; hi[1] = ms.high; } return [lo, hi]; };
-  function measure(on) { ms.on = on; if (!on) ms.a = ms.b = ms.live = null; $('measure').hidden = !on; $('rulerBtn').setAttribute('aria-expanded', on); measureUI(); if (on && innerWidth <= 720) A.drawer(false); }
+  function measure(on) { ms.on = on; if (on) { A.X.filmUI(false); if (A.X.planningNow) A.X.planning(false); if (A.X.walking) A.X.stopWalk(); } if (!on) ms.a = ms.b = ms.live = null; $('measure').hidden = !on; $('rulerBtn').setAttribute('aria-expanded', on); measureUI(); if (on && innerWidth <= 720) A.drawer(false); }
   function measureUI() {
-    const box = area(), b = ms.b || ms.live; $('msHint').hidden = !!ms.b; $('msHint').textContent = ms.a ? 'Now click the opposite corner.' : 'Click the first corner, in 3D or on the map.'; $('msBody').hidden = !box; $('msBody').classList.toggle('pre', !ms.b); for (const i of ['msPng', 'msGlb', 'msStl', 'msLow', 'msHigh']) $(i).disabled = !ms.b;
+    const box = area(), b = ms.b || ms.live; $('msHint').hidden = !!ms.b; $('msHint').textContent = ms.a ? 'Now click the opposite corner.' : 'Click the first corner, in 3D or on the map.'; $('msBody').hidden = !box; $('msBody').classList.toggle('pre', !ms.b); for (const i of ['msPng', 'msGlb', 'msStl', 'msSchem', 'msLitem', 'msList', 'msLow', 'msHigh']) $(i).disabled = !ms.b;
     if (box) { const d = [0, 1, 2].map((i) => box[1][i] - box[0][i] + 1); $('msDist').textContent = Math.hypot(...[0, 1, 2].map((i) => b[i] - ms.a[i])).toFixed(1) + ' blocks'; $('msSize').textContent = d.map(num).join(' × '); $('msArea').textContent = num(d[0] * d[2]) + ' blocks'; $('msVol').textContent = num(d[0] * d[1] * d[2]) + ' blocks'; for (const [i, v] of [['msLow', box[0][1]], ['msHigh', box[1][1]]]) if (document.activeElement !== $(i)) $(i).value = v; }
     R.boxes = box ? [{ a: box[0], b: box[1].map((v) => v + 1), line: [ms.a, b].map((p) => p.map((v) => v + 0.5)) }] : []; A.redraw(); A.touch();
   }
@@ -150,7 +156,7 @@ function startTools(A) {
   for (const [i, k, o] of [['msLow', 'low', 'high'], ['msHigh', 'high', 'low']]) $(i).onchange = (e) => { const v = parseInt(e.target.value, 10); if (!isNaN(v)) { ms[k] = v; if (ms.low > ms.high) ms[o] = v; } measureUI(); };
   /** A click while measuring. True when it was used here. */
   function click(p) {
-    if (!ms.on || !p) return false; if (!ms.a || ms.b) { ms.a = p; ms.b = null; ms.live = null; } else { ms.b = p; const [lo, hi] = [0, 1].map((k) => Math[k ? 'max' : 'min'](ms.a[1], p[1])); ms.low = lo; ms.high = hi; if (A.view === 'map') fit(); } measureUI(); return true;
+    if (A.X.planningNow) { if (p) A.X.planAt(p); return true; } if (!ms.on || !p) return false; if (!ms.a || ms.b) { ms.a = p; ms.b = null; ms.live = null; } else { ms.b = p; const [lo, hi] = [0, 1].map((k) => Math[k ? 'max' : 'min'](ms.a[1], p[1])); ms.low = lo; ms.high = hi; if (A.view === 'map') fit(); } measureUI(); return true;
   }
   /** From above only the ground was clicked, so take everything between the lowest and the highest point of the area. */
   async function fit() { const [lo, hi] = area(), b = ms.b, l = []; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) l.push([Math.round(lo[0] + ((hi[0] - lo[0]) * i) / 12), Math.round(lo[2] + ((hi[2] - lo[2]) * j) / 12)]); const ys = (await Promise.all(l.map(([x, z]) => call(ownerOf(x >> 4, z >> 4), { op: 'column', x, z, sliceY: S.slice }).catch(() => null)))).filter(Boolean).map((c) => c.y); if (ms.b !== b || !ys.length) return; ms.low = Math.min(...ys) - 2; ms.high = Math.max(...ys) + 2; measureUI(); }
@@ -165,7 +171,7 @@ function startTools(A) {
   };
   let bounds = null;
   async function worldTab() {
-    const d = A.dim; bounds = await chunkBounds(); if (d !== A.dim) return; const w = bounds[2] - bounds[0] + 1, h = bounds[3] - bounds[1] + 1, opts = [1, 2, 4, 8, 16].filter((k) => k === 16 || (w / k) * (h / k) <= 9e8), was = +$('mapScale').value; $('mapScale').replaceChildren(...opts.map((k) => el('option', { value: k, textContent: `${num(Math.ceil(w / k))} × ${num(Math.ceil(h / k))} px${k === 1 ? '' : `, 1:${k}`}` }))); const good = opts.find((k) => (w / k) * (h / k) <= 2.6e8) || 16; $('mapScale').value = opts.includes(was) && was >= good ? was : good; $('mapPart').hidden = !bounds.part; compareUI();
+    const d = A.dim; bounds = await chunkBounds(); if (d !== A.dim) return; const w = bounds[2] - bounds[0] + 1, h = bounds[3] - bounds[1] + 1, opts = [1, 2, 4, 8, 16].filter((k) => k === 16 || (w / k) * (h / k) <= 9e8), was = +$('mapScale').value; $('mapScale').replaceChildren(...opts.map((k) => el('option', { value: k, textContent: `${num(Math.ceil(w / k))} × ${num(Math.ceil(h / k))} px${k === 1 ? '' : `, 1:${k}`}` }))); const good = opts.find((k) => (w / k) * (h / k) <= 2.6e8) || 16; $('mapScale').value = opts.includes(was) && was >= good ? was : good; $('mapPart').hidden = !bounds.part; compareUI(); A.X.tab();
   }
   /** Draws x0..x1, z0..z1 at 1:k and saves it. */
   const saveMap = ([x0, z0, x1, z1], k, name) => task('Drawing the map', async (j) => {
@@ -228,11 +234,11 @@ function startTools(A) {
 
   let shownAt = 0;
   return {
-    spent: (cx, cz) => { const h = A.dim && heat(A.dim); return h ? hours(h.at.get(cx + ',' + cz) || 0) : null; }, store, iconFor, itemIcon, inventory, textures, want, click, hover, measure, under, over, marks, blocks, resume, settle, findUI, worldTab, saveMap, saveModel, compare, area, ms, heat, get kind() { return kind; }, set kind(k) { kind = k; hits = []; only = null; }, get hits() { return hits; }, get lib() { return lib; }, get cmp() { return cmp; }, get busy() { return !!job; }, get loading() { return fetching; }, own,
+    spent: (cx, cz) => { const h = A.dim && heat(A.dim); return h ? hours(h.at.get(cx + ',' + cz) || 0) : null; }, store, iconFor, itemIcon, inventory, textures, want, click, hover, measure, under, over, marks, blocks, task, save, go, chunkBounds, get picking() { return ms.on || A.X.planningNow; }, resume, settle, findUI, worldTab, saveMap, saveModel, compare, area, ms, heat, get kind() { return kind; }, set kind(k) { kind = k; hits = []; only = null; }, get hits() { return hits; }, get lib() { return lib; }, get cmp() { return cmp; }, get busy() { return !!job; }, get loading() { return fetching; }, own,
     ready() { settled = true; lastPose = ''; }, bookmarks: () => own().filter((b) => A.dim && b.dim === A.dim.label).map((b) => ({ name: b.name, pos: b.pos, color: '#10b981' })),
     /** New answers from the survey. */
-    surveyed(done) { const now = performance.now(); if (!done && now - shownAt < 1500) return; shownAt = now; if (!$('t-find').hidden || hits.length || done) findUI(); heatUI(); if (heatOn) A.redraw(); },
-    dim() { shown = null; if (ms.on) { ms.a = ms.b = ms.live = null; measureUI(); } R.boxes = []; if (cmp && cmp.d !== A.dim) clearCompare(); bmUI(); heatUI(); findUI(true); if (!$('t-world').hidden) worldTab(); compareUI(); },
-    world() { settled = false; hits = []; only = null; if (job) job.stop = true; clearCompare(); measure(false); },
+    surveyed(done) { const now = performance.now(); if (!done && now - shownAt < 1500) return; shownAt = now; if (!$('t-find').hidden || hits.length || done) findUI(); heatUI(); if (!$('t-world').hidden || done) A.X.lagUI(); if (heatOn) A.redraw(); },
+    dim() { shown = null; if (ms.on) { ms.a = ms.b = ms.live = null; measureUI(); } R.boxes = []; if (cmp && cmp.d !== A.dim) clearCompare(); bmUI(); heatUI(); findUI(true); if (!$('t-world').hidden) worldTab(); compareUI(); A.X.dim(); },
+    world() { settled = false; hits = []; only = null; if (job) job.stop = true; clearCompare(); measure(false); A.X.world(); },
   };
 }
